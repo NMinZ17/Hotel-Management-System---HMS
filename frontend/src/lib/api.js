@@ -89,4 +89,20 @@ export const reservationApi = {
   cancel: (id, reason) => apiClient.post(`/api/reservations/${id}/cancel`, { reason }),
 };
 
+export const receptionApi = {
+  searchReservations: (params) => apiClient.get('/api/reservations', { params }),
+  getReservationDetail: (id) => apiClient.get(`/api/reservations/${id}`),
+  checkIn: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-in`, payload),
+  checkOut: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-out`, payload),
+};
+
+export const folioApi = {
+  getMyFolio: (reservationId) =>
+    apiClient.get('/api/folios/my', {
+      params: reservationId ? { reservation_id: reservationId } : undefined,
+    }),
+  getByReservation: (reservationId) => apiClient.get(`/api/reservations/${reservationId}/folio`),
+  recordPayment: (folioId, payload) => apiClient.post(`/api/folios/${folioId}/payments`, payload),
+};
+
 export default apiClient;
