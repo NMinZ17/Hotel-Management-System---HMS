@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { roomApi } from '../lib/api';
 
 const ROOM_IMAGES = [
@@ -16,9 +16,10 @@ export default function RoomsPage() {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchParams] = useSearchParams();
+  const headerSearchText = searchParams.get('q') || '';
 
-  // Bộ lọc trên Header & Thanh tìm kiếm
-  const [searchText, setSearchText] = useState('');
+  // Bộ lọc & Thanh tìm kiếm
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [capacityInput, setCapacityInput] = useState('');
@@ -28,6 +29,7 @@ export default function RoomsPage() {
 
   // Phân trang & Modal
   const [currentPage, setCurrentPage] = useState(1);
+  const [detailRoom, setDetailRoom] = useState(null);
 
   useEffect(() => {
     const fetchRooms = async () => {
@@ -45,6 +47,11 @@ export default function RoomsPage() {
     fetchRooms();
   }, []);
 
+  // Reset về trang 1 khi từ khóa tìm kiếm trên header thay đổi
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [headerSearchText]);
+
   // Danh sách loại phòng duy nhất cho dropdown Bộ lọc/sắp xếp
   const roomTypes = useMemo(() => {
     const map = new Map();
@@ -60,8 +67,8 @@ export default function RoomsPage() {
   const filteredRooms = useMemo(() => {
     let result = [...rooms];
 
-    if (searchText.trim()) {
-      const kw = searchText.toLowerCase();
+    if (headerSearchText.trim()) {
+      const kw = headerSearchText.toLowerCase();
       result = result.filter(
         (r) =>
           (r.room_number || '').toLowerCase().includes(kw) ||
@@ -92,7 +99,7 @@ export default function RoomsPage() {
     }
 
     return result;
-  }, [rooms, searchText, appliedFilter, selectedRoomType, sortBy]);
+  }, [rooms, headerSearchText, appliedFilter, selectedRoomType, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ITEMS_PER_PAGE));
   const paginatedRooms = filteredRooms.slice(
@@ -105,53 +112,9 @@ export default function RoomsPage() {
     setCurrentPage(1);
   };
 
-  const handleToggleLike = (roomId) => {
-    setLikedIds((prev) =>
-      prev.includes(roomId) ? prev.filter((id) => id !== roomId) : [...prev, roomId]
-    );
-  };
-
-  const handleConfirmBooking = (bookingData) => {
-    const existing = JSON.parse(localStorage.getItem('hms_bookings') || '[]');
-    localStorage.setItem('hms_bookings', JSON.stringify([bookingData, ...existing]));
-    setBookingRoom(null);
-    alert(
-      `Đặt phòng ${bookingData.room_number} thành công!\nKhách hàng: ${bookingData.full_name} (${bookingData.phone})\nThời gian: ${bookingData.check_in} → ${bookingData.check_out}`
-    );
-  };
-
   const today = new Date().toISOString().split('T')[0];
   return (
     <div>
-      {/* HEADER TRANG CHỦ */}
-      <header className="home-header">
-        <div className="brand-group" onClick={() => navigate('/rooms')}>
-          <div className="brand-logo">Logo</div>
-          <span className="brand-name">HMS Demo Hotel</span>
-        </div>
-
-        <div className="header-actions">
-          <input
-            type="text"
-            className="header-search-input"
-            placeholder="Tìm kiếm số phòng, loại phòng..."
-            value={searchText}
-            onChange={(e) => {
-              setSearchText(e.target.value);
-              setCurrentPage(1);
-            }}
-          />
-          <button
-            type="button"
-            className="header-login-btn"
-            onClick={() => setShowLogin(true)}
-          >
-            Login
-          </button>
-        </div>
-      </header>
-
-      {/* NỘI DUNG CHÍNH */}
       <main className="main-container">
         {/* THANH TÌM KIẾM & BỘ LỌC */}
         <section className="filter-toolbar">
@@ -300,6 +263,61 @@ export default function RoomsPage() {
           </nav>
         )}
       </main>
+
+      {/* MODAL XEM CHI TIẾT PHÒNG */}
+      {detailRoom && (
+        <div className="modal-overlay" onClick={() => setDetailRoom(null)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()}>
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={() => setDetailRoom(null)}
+              aria-label="Đóng"
+            >
+              ✕
+            </button>
+            <img
+              src={detailRoom.imageUrl}
+              alt={`Phòng ${detailRoom.room_number}`}
+              style={{ width: '100%', height: 220, objectFit: 'cover', borderRadius: 6, marginBottom: 14 }}
+            />
+            <h2 style={{ marginBottom: 8 }}>
+              Phòng {detailRoom.room_number} — {detailRoom.room_type?.name || 'Phòng tiêu chuẩn'}
+            </h2>
+            <p style={{ marginBottom: 6 }}>
+              <strong>Tầng:</strong> {detailRoom.floor} • <strong>Sức chứa tối đa:</strong> {detailRoom.room_type?.max_guests ?? 2} khách
+            </p>
+            <p style={{ marginBottom: 14 }}>
+              <strong>Giá niêm yết:</strong> {Number(detailRoom.room_type?.base_price || 0).toLocaleString('vi-VN')} VNĐ / đêm
+            </p>
+            {detailRoom.room_type?.description && (
+              <p style={{ marginBottom: 16, color: '#4b5563', fontSize: 14 }}>
+                {detailRoom.room_type.description}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-search"
+                onClick={() => setDetailRoom(null)}
+              >
+                Đóng
+              </button>
+              <button
+                type="button"
+                className="btn-search"
+                style={{ backgroundColor: '#2563eb', color: '#fff', borderColor: '#2563eb' }}
+                onClick={() => {
+                  setDetailRoom(null);
+                  navigate('/booking');
+                }}
+              >
+                Đặt phòng ngay
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* FOOTER */}
       <footer className="home-footer">
