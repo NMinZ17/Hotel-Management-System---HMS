@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, Link, NavLink, useNavigate, useSearchParams} from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, NavLink, useNavigate, useSearchParams, Outlet} from 'react-router-dom';
+import { AuthProvider } from './context/AuthContext';
 import RoomsPage from './pages/RoomsPage';
 import LoginPage from './pages/LoginPage';
 import BookingPage from './pages/BookingPage';
 import MyReservationsPage from './pages/MyReservationsPage';
 import MyFolioPage from './pages/MyFolioPage';
 import ReceptionPage from './pages/reception/ReceptionPage';
+import AdminApp from './pages/Admin/AdminPages';
+import StaffPages from './pages/staff/StaffPages';
 import './App.css';
 
 // Hàm đọc thông tin user hiện tại từ localStorage
@@ -76,6 +79,7 @@ const Layout = ({ children }) => {
                         <NavLink to="/my-folio">Folio của tôi</NavLink>
                     </nav>
                 </div>
+                
                 <div className="nav-right">
                     <form onSubmit={handleHeaderSearch} className="nav-search-form">
                         <input
@@ -86,6 +90,7 @@ const Layout = ({ children }) => {
                         onChange={(e) => setSearchText(e.target.value)}
                         />
                     </form>
+                    
                     <div className="nav-user-box">
                         {currentUser ? (
                             <>
@@ -93,8 +98,8 @@ const Layout = ({ children }) => {
                                     Xin chào, <strong>{currentUser.full_name || currentUser.email}</strong>
                                 </span>
                                 {isStaffOrAdmin && (
-                                    <Link to="/reception" className="nav-login-link">
-                                        Vào Quầy Lễ tân
+                                    <Link to="/staff/reception" className="nav-login-link">
+                                        Staff
                                     </Link>
                                 )}
                                 <button type="button" onClick={handleLogout} className="nav-logout-btn">
@@ -110,27 +115,30 @@ const Layout = ({ children }) => {
                 </div>
             </header>
 
-            <main>{children}</main>
+            <main><Outlet /></main>
         </div>
     );
 };
 
 function App() {
   return (
-    <Router>
-        <Layout>
+    <AuthProvider>
+        <Router>
             <Routes>
-                <Route path="/rooms" element={<RoomsPage />} />
-                <Route path="/booking" element={<BookingPage />} />
-                <Route path="/my-reservations" element={<MyReservationsPage />} />
+                <Route element={<Layout />}>
+                    <Route path="/rooms" element={<RoomsPage />} />
+                    <Route path="/booking" element={<BookingPage />} />
+                    <Route path="/my-reservations" element={<MyReservationsPage />} />
+                    <Route path="/my-folio" element={<MyFolioPage />} />
+                </Route>
                 <Route path="/login" element={<LoginPage />} />
-                <Route path="/my-folio" element={<MyFolioPage />} />
-                <Route path="/reception" element={<StaffRoute><ReceptionPage /></StaffRoute>} />
+                <Route path="/admin/*" element={<AdminApp />} />
+                <Route path="/staff/*" element={<StaffRoute><StaffPages /></StaffRoute>} />
                 <Route path="/" element={<Navigate to="/rooms" replace />} />
                 <Route path="*" element={<Navigate to="/rooms" replace />} />
             </Routes>
-        </Layout>
-    </Router>
+        </Router>
+    </AuthProvider>
   );
 }
 
