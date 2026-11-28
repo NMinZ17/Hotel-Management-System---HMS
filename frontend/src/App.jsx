@@ -1,30 +1,119 @@
-import { BrowserRouter as Router, Routes, Route, Navigate, Link } from 'react-router-dom';
+import { useState } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, Link, NavLink, useNavigate, useSearchParams} from 'react-router-dom';
 import RoomsPage from './pages/RoomsPage';
 import LoginPage from './pages/LoginPage';
 import BookingPage from './pages/BookingPage';
 import MyReservationsPage from './pages/MyReservationsPage';
+import MyFolioPage from './pages/MyFolioPage';
+import ReceptionPage from './pages/reception/ReceptionPage';
+import './App.css';
+
+// Hàm đọc thông tin user hiện tại từ localStorage
+const getCurrentUser = () => {
+  try {
+    const saved = localStorage.getItem('user');
+    return saved ? JSON.parse(saved) : null;
+  } catch {
+    localStorage.removeItem('user');
+    return null;
+  }
+};
+
+// Bảo vệ route /reception: chỉ cho phép role là staff hoặc admin
+const StaffRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  const user = getCurrentUser();
+  const role = String(user?.role || '').toLowerCase();
+
+  if (!token || !['staff', 'admin'].includes(role)) {
+    return <Navigate to="/rooms" replace />;
+  }
+  return children;
+};
 
 // Layout cơ bản có thanh điều hướng
-const Layout = ({ children }) => (
-    <div>
-        <nav style={{ padding: 10, background: '#eee' }}>
-            <Link to="/rooms" style={{ marginRight: 10 }}>
-                Phòng
-            </Link>
-            <Link to="/login" style={{ marginRight: 10 }}>
-                Đăng nhập
-            </Link>
-            <Link to="/booking" style={{ marginRight: 10 }}>
-                Đặt phòng
-            </Link>
-            <Link to="/my-reservations" style={{ marginRight: 10 }}>
-                Lịch sử đặt phòng
-            </Link>
-        </nav>
+const Layout = ({ children }) => {
+    const navigate = useNavigate();
+    let currentUser = null;
+    
+    try {
+        const raw = localStorage.getItem('user');
+        if (raw) currentUser = JSON.parse(raw);
+    } catch {
+        localStorage.removeItem('user');
+    }
 
-        {children}
-    </div>
-);
+    const handleLogout = () => {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        navigate('/login');
+    };
+
+    const [searchParams] = useSearchParams();
+    const [searchText, setSearchText] = useState(searchParams.get('q') || '');
+
+    const handleHeaderSearch = (e) => {
+        e.preventDefault();
+        const query = searchText.trim();
+        navigate(query ? `/rooms?q=${encodeURIComponent(query)}` : '/rooms');
+    };
+    const role = String(currentUser?.role || '').toLowerCase();
+    const isStaffOrAdmin = ['staff', 'admin'].includes(role);
+
+    return (
+        <div>
+            <header className="top-navbar">
+                <div className="nav-left">
+                    <Link to="/rooms" className="nav-brand">
+                        <span className="nav-logo-badge">HMS</span>
+                        <span>HMS Demo Hotel</span>
+                    </Link>
+
+                    <nav className="nav-links">
+                        <NavLink to="/rooms">Phòng</NavLink>
+                        <NavLink to="/booking">Đặt phòng</NavLink>
+                        <NavLink to="/my-reservations">Lịch sử đặt phòng</NavLink>
+                        <NavLink to="/my-folio">Folio của tôi</NavLink>
+                    </nav>
+                </div>
+                <div className="nav-right">
+                    <form onSubmit={handleHeaderSearch} className="nav-search-form">
+                        <input
+                        type="text"
+                        className="nav-search-input"
+                        placeholder="Tìm kiếm số phòng, loại phòng..."
+                        value={searchText}
+                        onChange={(e) => setSearchText(e.target.value)}
+                        />
+                    </form>
+                    <div className="nav-user-box">
+                        {currentUser ? (
+                            <>
+                                <span>
+                                    Xin chào, <strong>{currentUser.full_name || currentUser.email}</strong>
+                                </span>
+                                {isStaffOrAdmin && (
+                                    <Link to="/reception" className="nav-login-link">
+                                        Vào Quầy Lễ tân
+                                    </Link>
+                                )}
+                                <button type="button" onClick={handleLogout} className="nav-logout-btn">
+                                    Đăng xuất
+                                </button>
+                            </>
+                        ) : (
+                        <NavLink to="/login" className="nav-login-link">
+                            Đăng nhập
+                        </NavLink>
+                        )}
+                    </div>
+                </div>
+            </header>
+
+            <main>{children}</main>
+        </div>
+    );
+};
 
 function App() {
   return (
@@ -35,6 +124,8 @@ function App() {
                 <Route path="/booking" element={<BookingPage />} />
                 <Route path="/my-reservations" element={<MyReservationsPage />} />
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/my-folio" element={<MyFolioPage />} />
+                <Route path="/reception" element={<StaffRoute><ReceptionPage /></StaffRoute>} />
                 <Route path="/" element={<Navigate to="/rooms" replace />} />
                 <Route path="*" element={<Navigate to="/rooms" replace />} />
             </Routes>
