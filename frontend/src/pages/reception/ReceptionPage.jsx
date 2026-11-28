@@ -20,7 +20,7 @@ export default function ReceptionPage() {
 
   const [paymentForm, setPaymentForm] = useState({
     amount: '',
-    method: 'cash',
+    method: 'CASH',
     note: '',
   });
 
@@ -129,7 +129,7 @@ export default function ReceptionPage() {
     try {
       await folioApi.recordPayment(folio.id, {
         amount: numericAmount,
-        payment_method: paymentForm.method,
+        method: paymentForm.method,
         note: paymentForm.note.trim() || undefined,
       });
       setNotice({ type: 'success', text: 'Đã ghi nhận thanh toán vào Folio.' });
@@ -168,7 +168,7 @@ export default function ReceptionPage() {
 
   return (
     <div className="main-container">
-      <h1 style={{ marginBottom: 16 }}>Lễ tân — Check-in/Check-out</h1>
+      <h1 style={{ marginBottom: 16 }}>Lễ tân — Check-in/ Check-out</h1>
 
       {notice.text && (
         <div role={notice.type === 'error' ? 'alert' : 'status'} className={`rc-alert rc-alert-${notice.type}`}>
@@ -383,8 +383,8 @@ export default function ReceptionPage() {
                               onChange={(e) => setPaymentForm((p) => ({ ...p, method: e.target.value }))}
                               disabled={submittingAction}
                             >
-                              <option value="cash">Tiền mặt (Cash)</option>
-                              <option value="transfer">Chuyển khoản (Transfer)</option>
+                              <option value="CASH">Tiền mặt (Cash)</option>
+                              <option value="TRANSFER">Chuyển khoản (Transfer)</option>
                             </select>
                           </div>
                           <div>
