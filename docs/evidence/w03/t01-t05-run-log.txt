@@ -1,0 +1,32 @@
+[2026-12-05 12:44:21.737] Target API: http://127.0.0.1:8000 | room_type_id=2 | T01=[2026-12-20, 2026-12-22)
+[2026-12-05 12:44:21.763] Health: HTTP 200 -> {'status': 'ok', 'service': 'hms-api'}
+[2026-12-05 12:44:21.835] Availability pre-check: HTTP 200 -> [{'room_type': {'room_type_id': 2, 'name': 'Deluxe', 'max_guests': 3, 'base_price': '1200000.00'}, 'available_rooms': 1, 'nights': 2, 'nightly_price': '1200000.00', 'total_price': '2400000.00'}]
+[2026-12-05 12:44:22.534] Guest A logged in: user_id=6, token=eyJhbG...<masked>
+[2026-12-05 12:44:22.534] Guest B logged in: user_id=7, token=eyJhbG...<masked>
+[2026-12-05 12:44:22.534] === T01: Concurrent room contention (2 threads via Barrier) ===
+[2026-12-05 12:44:22.683] T01 Thread-A [2026-12-05 12:44:22.536 -> 2026-12-05 12:44:22.671]: HTTP 201 -> {"reservation_id": 3, "status": "CONFIRMED", "created_at": "2026-12-05T12:44:22.621481+07:00", "cancelled_at": null, "note": "W3 T01 concurrency test", "rooms": [{"reservation_room_id": 3, "room_id": 201, "room_number": "201", "room_type": {"room_type_id": 2, "name": "Deluxe", "max_guests": 3, "base_price": "1200000.00"}, "check_in_date": "2026-12-20", "check_out_date": "2026-12-22", "nights": 2, "adults": 2, "children": 0, "nightly_price": "1200000.00", "line_total": "2400000.00", "is_cancelled": false}], "subtotal": "2400000.00", "discount_code": null, "discount_amount": "0.00", "total_price": "2400000.00"}
+[2026-12-05 12:44:22.683] T01 Thread-B [2026-12-05 12:44:22.535 -> 2026-12-05 12:44:22.683]: HTTP 409 -> {"detail": {"code": "NO_ROOM_AVAILABLE", "message": "Không còn đủ phòng trống thuộc loại đã chọn trong khoảng ngày này."}}
+[2026-12-05 12:44:22.683] T01 PASS: 1 success (reservation_id=3, room_id=201), 1 conflict (409).
+[2026-12-05 12:44:22.683] === T02: Adjacent dates [check_in == previous check_out] ===
+[2026-12-05 12:44:22.898] T02 response: HTTP 201 -> {"reservation_id": 4, "status": "CONFIRMED", "created_at": "2026-12-05T12:44:22.873229+07:00", "cancelled_at": null, "note": "W3 T02 adjacent date test", "rooms": [{"reservation_room_id": 4, "room_id": 201, "room_number": "201", "room_type": {"room_type_id": 2, "name": "Deluxe", "max_guests": 3, "base_price": "1200000.00"}, "check_in_date": "2026-12-22", "check_out_date": "2026-12-24", "nights": 2, "adults": 2, "children": 0, "nightly_price": "1200000.00", "line_total": "2400000.00", "is_cancelled": false}], "subtotal": "2400000.00", "discount_code": null, "discount_amount": "0.00", "total_price": "2400000.00"}
+[2026-12-05 12:44:22.898] T02 PASS: Adjacent booking succeeded (reservation_id=4, room_id=201).
+[2026-12-05 12:44:22.898] === T03: Invalid dates (check_out <= check_in & past check_in) ===
+[2026-12-05 12:44:23.101] T03 (equal_dates): HTTP 422 -> {"detail": {"code": "INVALID_DATES", "message": "Ngày trả phòng phải sau ngày nhận phòng."}}
+[2026-12-05 12:44:23.195] T03 (reversed_dates): HTTP 422 -> {"detail": {"code": "INVALID_DATES", "message": "Ngày trả phòng phải sau ngày nhận phòng."}}
+[2026-12-05 12:44:23.288] T03 (past_check_in): HTTP 422 -> {"detail": {"code": "INVALID_DATES", "message": "Ngày nhận phòng không được ở quá khứ."}}
+[2026-12-05 12:44:23.288] T03 PASS: All invalid date cases rejected with HTTP 422.
+[2026-12-05 12:44:23.288] === T04: Mid-transaction failure rollback verification ===
+[2026-12-05 12:44:23.366] T04a (multi-room partial shortage): HTTP 409 -> {"detail": {"code": "NO_ROOM_AVAILABLE", "message": "Không còn đủ phòng trống thuộc loại đã chọn trong khoảng ngày này."}}
+[2026-12-05 12:44:23.439] T04b (invalid companion guest): HTTP 404 -> {"detail": {"code": "GUEST_NOT_FOUND", "message": "Không tìm thấy khách đi cùng."}}
+[2026-12-05 12:44:23.489] T04 availability after rollback: HTTP 200 -> [{'room_type': {'room_type_id': 2, 'name': 'Deluxe', 'max_guests': 3, 'base_price': '1200000.00'}, 'available_rooms': 1, 'nights': 2, 'nightly_price': '1200000.00', 'total_price': '2400000.00'}]
+[2026-12-05 12:44:23.489] T04 PASS: Transaction rolled back cleanly; no partial reservation persisted.
+[2026-12-05 12:44:23.489] === T05: Idempotent cancel & re-book ===
+[2026-12-05 12:44:23.584] T05 cancel #1: HTTP 200 -> status=CANCELLED, cancelled_at=2026-12-05T12:44:23.560107+07:00
+[2026-12-05 12:44:23.692] T05 cancel #2 (idempotent): HTTP 200 -> status=CANCELLED, cancelled_at=2026-12-05T12:44:23.560107+07:00
+[2026-12-05 12:44:23.816] T05 re-book after cancel: HTTP 201 -> {"reservation_id": 5, "status": "CONFIRMED", "created_at": "2026-12-05T12:44:23.789299+07:00", "cancelled_at": null, "note": "W3 T02 adjacent date test", "rooms": [{"reservation_room_id": 5, "room_id": 201, "room_number": "201", "room_type": {"room_type_id": 2, "name": "Deluxe", "max_guests": 3, "base_price": "1200000.00"}, "check_in_date": "2026-12-22", "check_out_date": "2026-12-24", "nights": 2, "adults": 2, "children": 0, "nightly_price": "1200000.00", "line_total": "2400000.00", "is_cancelled": false}], "subtotal": "2400000.00", "discount_code": null, "discount_amount": "0.00", "total_price": "2400000.00"}
+[2026-12-05 12:44:23.817] T05 PASS: Idempotent cancel preserved cancelled_at and freed room for re-booking (new id=5).
+[2026-12-05 12:44:24.040] [SQL-1] Overlapping active reservation_room pairs (expect 0): 0
+[2026-12-05 12:44:24.040] [SQL-2] Rows for room_id=201 in [2026-12-20, 2026-12-22): 1
+[2026-12-05 12:44:24.040]         (3, 3, 'CONFIRMED', 201, datetime.date(2026, 12, 20), datetime.date(2026, 12, 22), False)
+[2026-12-05 12:44:24.040] [SQL-3] T04 rollback orphan count in [2026-12-26, 2026-12-28) (expect 0): 0
+[2026-12-05 12:44:24.040] ALL T01-T05 CASES PASSED.

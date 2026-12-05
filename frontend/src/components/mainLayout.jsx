@@ -15,16 +15,41 @@ export default function MainLayout() {
       {/* Header / Navbar */}
       <header style={{ backgroundColor: '#1e293b', color: 'white', padding: '15px 30px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <div style={{ display: 'flex', gap: '20px', alignItems: 'center' }}>
-          <Link to="/" style={{ color: 'white', textDecoration: 'none', fontWeight: 'bold', fontSize: '18px' }}>
+          <Link
+            to="/"
+            style={{
+              color: 'white',
+              textDecoration: 'none',
+              fontWeight: 'bold',
+              fontSize: '18px',
+            }}
+          >
             🏨 HMS Demo Hotel
           </Link>
-          <Link to="/rooms" style={{ color: '#cbd5e1', textDecoration: 'none' }}>Tìm phòng</Link>
+
+          <Link to="/rooms" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+            Tìm phòng
+          </Link>
+
+          <Link to="/booking" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+            Đặt phòng
+          </Link>
+
+          <Link to="/my-reservations" style={{ color: '#cbd5e1', textDecoration: 'none' }}>
+            Lịch sử đặt phòng
+          </Link>
         </div>
 
         <div>
           {isAuthenticated ? (
             <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-              <span>Xin chào, <strong>{user?.email || user?.full_name}</strong> ({user?.role || 'USER'})</span>
+              <span>
+                Xin chào, <strong>{user?.full_name || user?.email}</strong> (
+                {Array.isArray(user?.roles) && user.roles.length > 0
+                  ? user.roles.join(', ')
+                  : user?.role || 'USER'}
+                )
+              </span>
               <button onClick={handleLogout} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '4px' }}>
                 Đăng xuất
               </button>

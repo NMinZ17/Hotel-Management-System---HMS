@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { authApi } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { loginSuccess, logout } = useAuth();
   const [mode, setMode] = useState('login'); // 'login' | 'register'
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -40,7 +42,12 @@ export default function LoginPage() {
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (formData.password.length < 6) return 'Mật khẩu cần tối thiểu 6 ký tự.';
+      const phone = formData.phone.trim();
+      if (!phone) return 'Vui lòng nhập số điện thoại.';
+      if (phone.length < 8 || phone.length > 30 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone)) {
+        return 'Số điện thoại không hợp lệ (8-30 ký tự, chỉ gồm số và ký tự +, ., (), -).';
+      }
+      if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';
       }
@@ -71,10 +78,10 @@ export default function LoginPage() {
         const { access_token, token, user } = res.data;
         const authToken = access_token || token;
 
-        if (authToken) localStorage.setItem('token', authToken);
         const userInfo = user || { email: formData.email.trim() };
-        localStorage.setItem('user', JSON.stringify(userInfo));
+        loginSuccess(userInfo, authToken);
         setCurrentUser(userInfo);
+        
 
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
         setTimeout(() => navigate('/booking'), 800);
@@ -97,8 +104,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
     setErrorMsg('');
@@ -166,7 +172,7 @@ export default function LoginPage() {
 
             <div style={{ marginBottom: 12 }}>
               <label htmlFor="phone" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                Số điện thoại
+                Số điện thoại <span style={{ color: 'red' }}>*</span>
               </label>
               <input
                 id="phone"
