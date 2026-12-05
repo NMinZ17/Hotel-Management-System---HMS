@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import './AdminLayout.css';
 
 /* Menu + icons */
@@ -54,7 +54,6 @@ function Icon({ name, size = 20 }) {
   );
 }
 
-/* Nút liên kết nhỏ có mũi tên – dùng chung cho thẻ và tiêu đề khối */
 function PageLink({ children, onClick }) {
   return (
     <button type="button" className="link-button" onClick={onClick} disabled={!onClick}>
@@ -80,7 +79,6 @@ function StatCard({ icon, tone, label, note, linkLabel, onLink }) {
   );
 }
 
-/* Biểu đồ doanh thu: trạng thái chưa có dữ liệu */
 function RevenueChart() {
   return (
     <div className="revenue-empty">
@@ -90,7 +88,6 @@ function RevenueChart() {
   );
 }
 
-/* Biểu đồ tình trạng phòng: trạng thái chưa có dữ liệu */
 function RoomDonut() {
   return (
     <div className="occupancy-body">
@@ -105,8 +102,6 @@ function RoomDonut() {
   );
 }
 
-/* Dashboard
-   onNavigate(id): chuyển sang trang có id trùng với menuItems */
 export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
   const go = id => (onNavigate ? () => onNavigate(id) : undefined);
 
@@ -268,17 +263,32 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
   );
 }
 
-/* Layout
-   - Sidebar mặc định thu gọn; bấm icon là chuyển trang ngay.
-   - Chỉ nút "Thu gọn / Mở rộng menu" mới đổi trạng thái sidebar. */
 export default function AdminLayout({
   activePage = 'dashboard',
   onNavigate,
   children,
 }) {
   const [expanded, setExpanded] = useState(false);
+  const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
+  const navRef = useRef(null);
 
   const activeItem = menuItems.find(item => item.id === activePage);
+
+  const handleItemHover = (e) => {
+    const navEl = navRef.current;
+    if (!navEl) return;
+    const itemRect = e.currentTarget.getBoundingClientRect();
+    const navRect = navEl.getBoundingClientRect();
+    setHoverIndicator({
+      top: itemRect.top - navRect.top,
+      height: itemRect.height,
+      opacity: 1,
+    });
+  };
+
+  const handleNavLeave = () => {
+    setHoverIndicator((prev) => ({ ...prev, opacity: 0 }));
+  };
 
   return (
     <div className={`admin-layout ${expanded ? 'sidebar-open' : ''}`}>
@@ -297,22 +307,41 @@ export default function AdminLayout({
           onClick={() => setExpanded(!expanded)}
           aria-label={expanded ? 'Thu gọn menu' : 'Mở rộng menu'}
           aria-expanded={expanded}
+          title={!expanded ? 'Mở rộng menu' : 'Thu gọn menu'}
         >
           <span className="admin-nav-icon">
             <Icon name="panel" size={20} />
           </span>
-          <span className="admin-nav-label">Thu gọn menu</span>
+          <span className="admin-nav-label">
+            {expanded ? 'Thu gọn menu' : 'Mở rộng menu'}
+          </span>
         </button>
 
         <div className="admin-menu-label">QUẢN LÝ KHÁCH SẠN</div>
 
-        <nav className="admin-nav" aria-label="Menu chính">
+        <nav
+          ref={navRef}
+          className="admin-nav"
+          aria-label="Menu chính"
+          onMouseLeave={handleNavLeave}
+        >
+          <span
+            className="admin-nav-glide"
+            aria-hidden="true"
+            style={{
+              transform: `translateY(${hoverIndicator.top}px)`,
+              height: `${hoverIndicator.height}px`,
+              opacity: hoverIndicator.opacity,
+            }}
+          />
+
           {menuItems.map(item => (
             <button
               type="button"
               key={item.id}
               className={`admin-nav-item ${activePage === item.id ? 'active' : ''}`}
               aria-current={activePage === item.id ? 'page' : undefined}
+              onMouseEnter={handleItemHover}
               onClick={() => onNavigate?.(item.id)}
               title={!expanded ? item.label : undefined}
             >
