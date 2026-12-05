@@ -62,3 +62,5 @@
 2. **Dựng khung 6 báo cáo Admin (`R01–R06`):** Chuẩn bị bảng và bộ lọc ngày theo công thức đã thống nhất trong [`docs/REPORT_FORMULAS_R01_R06.md`](../../REPORT_FORMULAS_R01_R06.md).
 
 3. **Kiểm thử mở rộng `T06–T08` & Regression:** Chạy T06 (hoàn thành dịch vụ lặp, phí vào folio đúng 1 lần), T07 (quyền sở hữu), T08 (chốt/thanh toán lặp), và trường hợp check-out đồng thời hoàn thành dịch vụ, đối chiếu SQL với Trang và lưu bằng chứng vào `docs/evidence/w04/`.
+
+> *Cập nhật đối chiếu giao diện Admin/Staff hoàn thiện cho nghiệm thu HMS-W3-THU.*

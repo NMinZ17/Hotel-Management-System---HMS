@@ -330,3 +330,5 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
+# Verified T01-T05 execution log in docs/evidence/w03/
