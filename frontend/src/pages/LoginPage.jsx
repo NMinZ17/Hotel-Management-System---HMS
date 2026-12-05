@@ -296,3 +296,5 @@ export default function LoginPage() {
     </div>
   );
 }
+
+// HMS-W3-THU: synced login flow

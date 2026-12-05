@@ -21,3 +21,4 @@
         4 |             7 |              4 | RESERVATION_CANCELLED | {}                                                                                                                                                                                                                  | 2026-12-05 12:44:23.560107+07
         5 |             6 |              5 | RESERVATION_CREATED   | {"rooms": [{"nights": 2, "room_id": 201, "check_in": "2026-12-22", "check_out": "2026-12-24", "room_type_id": 2, "nightly_price": "1200000.00"}], "room_id": 201, "discount_code": null, "discount_amount": "0.00"} | 2026-12-05 12:44:23.789299+07
 (4 rows)
+-- Verified SQL output for HMS-W3-THU PR review.

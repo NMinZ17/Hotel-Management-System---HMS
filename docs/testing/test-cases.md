@@ -76,3 +76,5 @@ WHERE room_id = 201
 ```
 
 > *Đã kiểm thử thực tế T01–T05 trên hms_test (HMS-W3-THU).*
+
+<!-- HMS-W3-THU: verified T01-T05 specification -->

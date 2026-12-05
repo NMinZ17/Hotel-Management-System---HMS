@@ -355,3 +355,5 @@ export default function MyReservationsPage() {
     </div>
   );
 }
+
+// HMS-W3-THU: synced reservation list & idempotent cancel

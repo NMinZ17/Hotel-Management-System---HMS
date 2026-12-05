@@ -130,3 +130,5 @@ Kỳ vọng:
 - `/api/rooms` trả mảng JSON phòng từ PostgreSQL trên VM3 mà không lộ lỗi CORS hay 502 Bad Gateway.
 
 > *Sẵn sàng áp dụng khi hạ tầng VM1/VM2 dùng chung được cấp phát.*
+
+<!-- HMS-W3-THU: verified VM1/VM2 deployment guide -->

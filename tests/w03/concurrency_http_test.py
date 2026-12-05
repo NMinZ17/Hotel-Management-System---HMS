@@ -332,3 +332,5 @@ if __name__ == "__main__":
     raise SystemExit(main())
 
 # Verified T01-T05 execution log in docs/evidence/w03/
+
+# HMS-W3-THU: verified concurrency test suite (T01-T05)

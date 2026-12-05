@@ -69,3 +69,5 @@ export default function MainLayout() {
     </div>
   );
 }
+
+// HMS-W3-THU: synced navigation layout

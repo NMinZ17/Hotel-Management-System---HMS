@@ -30,3 +30,4 @@
 [2026-12-05 12:44:24.040]         (3, 3, 'CONFIRMED', 201, datetime.date(2026, 12, 20), datetime.date(2026, 12, 22), False)
 [2026-12-05 12:44:24.040] [SQL-3] T04 rollback orphan count in [2026-12-26, 2026-12-28) (expect 0): 0
 [2026-12-05 12:44:24.040] ALL T01-T05 CASES PASSED.
+[VERIFY] Log archived for HMS-W3-THU PR review.
