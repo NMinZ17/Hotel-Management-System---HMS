@@ -72,27 +72,53 @@ export default function StaffDashboard() {
   }, []);
 
   const roomStats = useMemo(() => {
-    const getStatus = (room) =>
-      String(room.status || '').toLowerCase();
+    const upper = (val) => String(val || '').toUpperCase();
+    const hasOccupancyData = rooms.some(
+      (room) =>
+        room.status &&
+        ['available', 'vacant', 'occupied', 'booked'].includes(
+          String(room.status).toLowerCase()
+        )
+    );
+
+    const readyClean = rooms.filter(
+      (room) =>
+        ['CLEAN', 'INSPECTED'].includes(upper(room.housekeeping_status)) &&
+        (!room.maintenance_status || upper(room.maintenance_status) === 'OK')
+    ).length;
+
+    const dirty = rooms.filter((room) =>
+      ['DIRTY', 'CLEANING'].includes(upper(room.housekeeping_status))
+    ).length;
+
+    const maintenance = rooms.filter(
+      (room) =>
+        (room.maintenance_status && upper(room.maintenance_status) !== 'OK') ||
+        upper(room.housekeeping_status) === 'OUT_OF_SERVICE'
+    ).length;
 
     return {
       total: rooms.length,
-      available: rooms.filter((room) =>
-        ['available', 'vacant'].includes(getStatus(room))
-      ).length,
-      occupied: rooms.filter((room) =>
-        ['occupied', 'booked'].includes(getStatus(room))
-      ).length,
-      maintenance: rooms.filter((room) =>
-        ['maintenance', 'repair'].includes(getStatus(room))
-      ).length,
+      available: hasOccupancyData
+        ? rooms.filter((room) =>
+            ['available', 'vacant'].includes(String(room.status || '').toLowerCase())
+          ).length
+        : '--',
+      occupied: hasOccupancyData
+        ? rooms.filter((room) =>
+            ['occupied', 'booked'].includes(String(room.status || '').toLowerCase())
+          ).length
+        : '--',
+      readyClean,
+      dirty,
+      maintenance,
     };
   }, [rooms]);
 
   const statusItems = [
-    { label: 'Còn trống', value: roomStats.available, color: 'available' },
-    { label: 'Đang sử dụng', value: roomStats.occupied, color: 'occupied' },
-    { label: 'Bảo trì', value: roomStats.maintenance, color: 'maintenance' },
+    { label: 'Sạch & sẵn sàng (CLEAN/INSPECTED)', value: roomStats.readyClean, color: 'available' },
+    { label: 'Chờ dọn (DIRTY)', value: roomStats.dirty, color: 'occupied' },
+    { label: 'Bảo trì / Ngừng phục vụ', value: roomStats.maintenance, color: 'maintenance' },
   ];
 
   return (

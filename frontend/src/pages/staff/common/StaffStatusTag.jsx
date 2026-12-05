@@ -4,10 +4,20 @@ const STATUS_LABELS = {
   cleaning: 'Đang dọn',
   maintenance: 'Đang bảo trì',
   clean: 'Đã dọn',
+  inspected: 'Đã kiểm tra',
   dirty: 'Chưa dọn',
+  out_of_service: 'Ngừng phục vụ',
+  ok: 'Bình thường',
+  minor_issue: 'Lỗi nhẹ',
+  out_of_order: 'Hỏng',
+  blocked: 'Bị khóa',
   pending: 'Đang chờ',
   confirmed: 'Đã xác nhận',
+  in_house: 'Đang lưu trú',
+  checked_in: 'Đã nhận phòng',
+  checked_out: 'Đã trả phòng',
   cancelled: 'Đã hủy',
+  no_show: 'Không đến',
 };
 
 export default function StaffStatusTag({ status }) {

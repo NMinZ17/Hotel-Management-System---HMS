@@ -43,7 +43,13 @@ export default function MainLayout() {
         <div>
           {isAuthenticated ? (
             <div style={{ display: 'flex', gap: '15px', alignItems: 'center' }}>
-              <span>Xin chào, <strong>{user?.email || user?.full_name}</strong> ({user?.role || 'USER'})</span>
+              <span>
+                Xin chào, <strong>{user?.full_name || user?.email}</strong> (
+                {Array.isArray(user?.roles) && user.roles.length > 0
+                  ? user.roles.join(', ')
+                  : user?.role || 'USER'}
+                )
+              </span>
               <button onClick={handleLogout} style={{ padding: '6px 12px', cursor: 'pointer', backgroundColor: '#ef4444', color: 'white', border: 'none', borderRadius: '4px' }}>
                 Đăng xuất
               </button>
