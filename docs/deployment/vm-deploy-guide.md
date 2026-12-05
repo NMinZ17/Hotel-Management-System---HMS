@@ -109,8 +109,6 @@
    sudo ufw allow 80/tcp
    ```
 
----
-
 ## 5. Kiểm tra nghiệm thu sau khi dựng (Smoke Check)
 
 Chạy từ máy client hoặc trực tiếp trên VM1 sau khi hoàn tất Bước 3 & Bước 4:
