@@ -566,11 +566,11 @@ Không ghi nhận lỗi giả định như lỗi đã tái hiện. Các trườn
 | 1 | GET /api/health | HTTP 200, status ok | Passed |
 | 2 | GET /api/rooms | HTTP 200, nhận 4 phòng | Passed |
 | 3 | limit=2&offset=0 | HTTP 200, nhận 2 phòng | Passed |
-| 4 | oom_type_id=1 | HTTP 200, nhận phòng 101 và 102 | Passed |
+| 4 | room_type_id=1 | HTTP 200, nhận phòng 101 và 102 | Passed |
 | 5 | limit=0 | HTTP 422 | Passed |
 | 6 | limit=201 | HTTP 422 | Passed |
 | 7 | offset=-1 | HTTP 422 | Passed |
-| 8 | oom_type_id=0 | HTTP 422 | Passed |
+| 8 | room_type_id=0 | HTTP 422 | Passed |
 
 **Kết luận:** Các trường hợp đã kiểm tra đều cho kết quả đúng với giới hạn và hành vi được khai báo trong API.
 
