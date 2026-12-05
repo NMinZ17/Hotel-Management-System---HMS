@@ -1,0 +1,23 @@
+ room_id | rr1 | rr2 
+---------+-----+-----
+(0 rows)
+
+ reservation_id |  status   |          created_at           |         cancelled_at          | reservation_room_id | room_id | check_in_date | check_out_date | is_cancelled 
+----------------+-----------+-------------------------------+-------------------------------+---------------------+---------+---------------+----------------+--------------
+              3 | CONFIRMED | 2026-12-05 12:44:22.621481+07 |                               |                   3 |     201 | 2026-12-20    | 2026-12-22     | f
+              4 | CANCELLED | 2026-12-05 12:44:22.873229+07 | 2026-12-05 12:44:23.560107+07 |                   4 |     201 | 2026-12-22    | 2026-12-24     | t
+              5 | CONFIRMED | 2026-12-05 12:44:23.789299+07 |                               |                   5 |     201 | 2026-12-22    | 2026-12-24     | f
+(3 rows)
+
+ orphan_count 
+--------------
+            0
+(1 row)
+
+ event_id | actor_user_id | reservation_id |        action         |                                                                                                       details                                                                                                       |          occurred_at          
+----------+---------------+----------------+-----------------------+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-------------------------------
+        2 |             6 |              3 | RESERVATION_CREATED   | {"rooms": [{"nights": 2, "room_id": 201, "check_in": "2026-12-20", "check_out": "2026-12-22", "room_type_id": 2, "nightly_price": "1200000.00"}], "room_id": 201, "discount_code": null, "discount_amount": "0.00"} | 2026-12-05 12:44:22.621481+07
+        3 |             7 |              4 | RESERVATION_CREATED   | {"rooms": [{"nights": 2, "room_id": 201, "check_in": "2026-12-22", "check_out": "2026-12-24", "room_type_id": 2, "nightly_price": "1200000.00"}], "room_id": 201, "discount_code": null, "discount_amount": "0.00"} | 2026-12-05 12:44:22.873229+07
+        4 |             7 |              4 | RESERVATION_CANCELLED | {}                                                                                                                                                                                                                  | 2026-12-05 12:44:23.560107+07
+        5 |             6 |              5 | RESERVATION_CREATED   | {"rooms": [{"nights": 2, "room_id": 201, "check_in": "2026-12-22", "check_out": "2026-12-24", "room_type_id": 2, "nightly_price": "1200000.00"}], "room_id": 201, "discount_code": null, "discount_amount": "0.00"} | 2026-12-05 12:44:23.789299+07
+(4 rows)

@@ -12,6 +12,8 @@ const STATUS_LABELS = {
   out_of_order: 'Hỏng',
   blocked: 'Bị khóa',
   pending: 'Đang chờ',
+  in_progress: 'Đang xử lý',
+  completed: 'Hoàn thành',
   confirmed: 'Đã xác nhận',
   in_house: 'Đang lưu trú',
   checked_in: 'Đã nhận phòng',
