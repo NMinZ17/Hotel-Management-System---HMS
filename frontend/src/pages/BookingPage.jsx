@@ -585,3 +585,5 @@ export default function BookingPage() {
     </div>
   );
 }
+
+// HMS-W3-THU: synced reservation payload & conflict handling

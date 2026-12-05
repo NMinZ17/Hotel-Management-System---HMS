@@ -1,8 +1,7 @@
-
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { roomApi } from '../../../lib/api';
-import StaffStatusTag from '../common/StaffStatusTag.jsx';
+import Reveal from '../../../components/common/Reveal';
 
 const shortcuts = [
   {
@@ -115,6 +114,41 @@ export default function StaffDashboard() {
     };
   }, [rooms]);
 
+  const statCards = [
+    {
+      icon: '▦',
+      color: 'blue',
+      label: 'Tổng số phòng',
+      value: loading ? '...' : roomStats.total,
+      linkLabel: 'Xem danh sách',
+      path: '/staff/rooms',
+    },
+    {
+      icon: '✓',
+      color: 'green',
+      label: 'Phòng còn trống',
+      value: loading ? '...' : roomStats.available,
+      linkLabel: 'Tra cứu phòng',
+      path: '/staff/rooms',
+    },
+    {
+      icon: '♙',
+      color: 'orange',
+      label: 'Phòng đang sử dụng',
+      value: loading ? '...' : roomStats.occupied,
+      linkLabel: 'Xem chi tiết',
+      path: '/staff/rooms',
+    },
+    {
+      icon: '⚙',
+      color: 'purple',
+      label: 'Phòng bảo trì',
+      value: loading ? '...' : roomStats.maintenance,
+      linkLabel: 'Theo dõi',
+      path: '/staff/housekeeping',
+    },
+  ];
+
   const statusItems = [
     { label: 'Sạch & sẵn sàng (CLEAN/INSPECTED)', value: roomStats.readyClean, color: 'available' },
     { label: 'Chờ dọn (DIRTY)', value: roomStats.dirty, color: 'occupied' },
@@ -123,70 +157,49 @@ export default function StaffDashboard() {
 
   return (
     <div className="staff-dashboard">
-      
-    <section className="staff-welcome">
-    <div>
-        <span className="staff-welcome-label">
-        HOTEL MANAGEMENT SYSTEM
-        </span>
-        <h1>Tổng quan nhân viên</h1>
-        <p>
-        Chào mừng bạn đến với hệ thống quản lý khách sạn.
-        Theo dõi thông tin và tình hình hoạt động tại đây.
-        </p>
-        <Link to="/staff/rooms" className="staff-welcome-button">
-        Xem danh sách phòng <span>→</span>
-        </Link>
-    </div>
-    </section>
+      <Reveal>
+        <section className="staff-welcome">
+          <div>
+            <span className="staff-welcome-label">
+              HOTEL MANAGEMENT SYSTEM
+            </span>
+            <h1>Tổng quan nhân viên</h1>
+            <p>
+              Chào mừng bạn đến với hệ thống quản lý khách sạn.
+              Theo dõi thông tin và tình hình hoạt động tại đây.
+            </p>
+            <Link to="/staff/rooms" className="staff-welcome-button">
+              Xem danh sách phòng <span>→</span>
+            </Link>
+          </div>
+        </section>
+      </Reveal>
 
-
-      <div className="staff-section-heading">
-        <div>
-          <h2>Tổng quan hoạt động</h2>
-          <p>Các thông tin hiện có trong hệ thống</p>
+      <Reveal delay={60}>
+        <div className="staff-section-heading">
+          <div>
+            <h2>Tổng quan hoạt động</h2>
+            <p>Các thông tin hiện có trong hệ thống</p>
+          </div>
+          <span className="staff-live-label">
+            <span /> Dữ liệu phòng
+          </span>
         </div>
-        <span className="staff-live-label">
-          <span /> Dữ liệu phòng
-        </span>
-      </div>
+      </Reveal>
 
       <section className="staff-stat-grid">
-        <article className="staff-stat-card">
-          <div className="staff-stat-icon blue">▦</div>
-          <div className="staff-stat-label">Tổng số phòng</div>
-          <div className="staff-stat-value">
-            {loading ? '...' : roomStats.total}
-          </div>
-          <Link to="/staff/rooms">Xem danh sách <span>→</span></Link>
-        </article>
-
-        <article className="staff-stat-card">
-          <div className="staff-stat-icon green">✓</div>
-          <div className="staff-stat-label">Phòng còn trống</div>
-          <div className="staff-stat-value">
-            {loading ? '...' : roomStats.available}
-          </div>
-          <Link to="/staff/rooms">Tra cứu phòng <span>→</span></Link>
-        </article>
-
-        <article className="staff-stat-card">
-          <div className="staff-stat-icon orange">♙</div>
-          <div className="staff-stat-label">Phòng đang sử dụng</div>
-          <div className="staff-stat-value">
-            {loading ? '...' : roomStats.occupied}
-          </div>
-          <Link to="/staff/rooms">Xem chi tiết <span>→</span></Link>
-        </article>
-
-        <article className="staff-stat-card">
-          <div className="staff-stat-icon purple">⚙</div>
-          <div className="staff-stat-label">Phòng bảo trì</div>
-          <div className="staff-stat-value">
-            {loading ? '...' : roomStats.maintenance}
-          </div>
-          <Link to="/staff/housekeeping">Theo dõi <span>→</span></Link>
-        </article>
+        {statCards.map((card, index) => (
+          <Reveal key={card.label} delay={index * 85}>
+            <article className="staff-stat-card">
+              <div className={`staff-stat-icon ${card.color}`}>{card.icon}</div>
+              <div className="staff-stat-label">{card.label}</div>
+              <div className="staff-stat-value">{card.value}</div>
+              <Link to={card.path}>
+                {card.linkLabel} <span>→</span>
+              </Link>
+            </article>
+          </Reveal>
+        ))}
       </section>
 
       {error && (
@@ -199,83 +212,89 @@ export default function StaffDashboard() {
       )}
 
       <section className="staff-dashboard-content">
-        <div className="staff-dashboard-panel">
-          <div className="staff-panel-heading">
-            <div>
-              <h2>Trạng thái phòng</h2>
-              <p>Tổng hợp theo dữ liệu phòng hiện có</p>
-            </div>
-            <Link to="/staff/rooms">Chi tiết →</Link>
-          </div>
-
-          {loading ? (
-            <p className="staff-muted">Đang tải dữ liệu...</p>
-          ) : (
-            <>
-              <div className="staff-status-total">
-                <strong>{roomStats.total}</strong>
-                <span>Tổng số phòng</span>
+        <Reveal>
+          <div className="staff-dashboard-panel">
+            <div className="staff-panel-heading">
+              <div>
+                <h2>Trạng thái phòng</h2>
+                <p>Tổng hợp theo dữ liệu phòng hiện có</p>
               </div>
+              <Link to="/staff/rooms">Chi tiết →</Link>
+            </div>
 
-              <div className="staff-status-list">
-                {statusItems.map((item) => (
-                  <div className="staff-status-row" key={item.label}>
-                    <div className="staff-status-row-label">
-                      <span className={`staff-dot ${item.color}`} />
-                      {item.label}
+            {loading ? (
+              <p className="staff-muted">Đang tải dữ liệu...</p>
+            ) : (
+              <>
+                <div className="staff-status-total">
+                  <strong>{roomStats.total}</strong>
+                  <span>Tổng số phòng</span>
+                </div>
+
+                <div className="staff-status-list">
+                  {statusItems.map((item) => (
+                    <div className="staff-status-row" key={item.label}>
+                      <div className="staff-status-row-label">
+                        <span className={`staff-dot ${item.color}`} />
+                        {item.label}
+                      </div>
+                      <strong>{item.value}</strong>
                     </div>
-                    <strong>{item.value}</strong>
-                  </div>
-                ))}
+                  ))}
+                </div>
+
+                {rooms.length === 0 && (
+                  <p className="staff-muted">Chưa có dữ liệu phòng.</p>
+                )}
+              </>
+            )}
+          </div>
+        </Reveal>
+
+        <Reveal delay={100}>
+          <div className="staff-dashboard-panel">
+            <div className="staff-panel-heading">
+              <div>
+                <h2>Truy cập nhanh</h2>
+                <p>Các chức năng dành cho nhân viên</p>
               </div>
+            </div>
 
-              {rooms.length === 0 && (
-                <p className="staff-muted">Chưa có dữ liệu phòng.</p>
-              )}
-            </>
-          )}
-        </div>
-
-        <div className="staff-dashboard-panel">
-          <div className="staff-panel-heading">
-            <div>
-              <h2>Truy cập nhanh</h2>
-              <p>Các chức năng dành cho nhân viên</p>
+            <div className="staff-shortcut-list">
+              {shortcuts.map((item) => (
+                <Link
+                  to={item.path}
+                  className="staff-shortcut"
+                  key={item.path}
+                >
+                  <div className={`staff-shortcut-icon ${item.color}`}>
+                    {item.icon}
+                  </div>
+                  <div className="staff-shortcut-info">
+                    <strong>{item.title}</strong>
+                    <span>{item.description}</span>
+                  </div>
+                  <span className="staff-shortcut-arrow">→</span>
+                </Link>
+              ))}
             </div>
           </div>
+        </Reveal>
+      </section>
 
-          <div className="staff-shortcut-list">
-            {shortcuts.map((item) => (
-              <Link
-                to={item.path}
-                className="staff-shortcut"
-                key={item.path}
-              >
-                <div className={`staff-shortcut-icon ${item.color}`}>
-                  {item.icon}
-                </div>
-                <div className="staff-shortcut-info">
-                  <strong>{item.title}</strong>
-                  <span>{item.description}</span>
-                </div>
-                <span className="staff-shortcut-arrow">→</span>
-              </Link>
-            ))}
+      <Reveal delay={80}>
+        <section className="staff-dashboard-note">
+          <div className="staff-note-icon">i</div>
+          <div>
+            <strong>Lưu ý về dữ liệu hệ thống</strong>
+            <p>
+              Thông tin phòng được tải từ API hiện có. Các chức năng
+              khách hàng, đặt phòng và dọn dẹp/bảo trì sẽ hiển thị dữ liệu
+              khi backend cung cấp endpoint tương ứng.
+            </p>
           </div>
-        </div>
-      </section>
-
-      <section className="staff-dashboard-note">
-        <div className="staff-note-icon">i</div>
-        <div>
-          <strong>Lưu ý về dữ liệu hệ thống</strong>
-          <p>
-            Thông tin phòng được tải từ API hiện có. Các chức năng
-            khách hàng, đặt phòng và dọn dẹp/bảo trì sẽ hiển thị dữ liệu
-            khi backend cung cấp endpoint tương ứng.
-          </p>
-        </div>
-      </section>
+        </section>
+      </Reveal>
     </div>
   );
 }

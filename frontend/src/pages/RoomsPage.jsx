@@ -381,3 +381,5 @@ export default function RoomsPage() {
     </div>
   );
 }
+
+// HMS-W3-THU: synced room availability query
