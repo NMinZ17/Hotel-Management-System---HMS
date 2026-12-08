@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { receptionApi, folioApi } from '../../lib/api';
+import { useState, useCallback } from 'react';
+import { receptionApi, stayApi, folioApi, invoiceApi } from '../../lib/api';
 import './reception.css';
 
 const formatCurrency = (val) => {
@@ -8,14 +8,13 @@ const formatCurrency = (val) => {
 };
 
 export default function ReceptionPage() {
-  const [keyword, setKeyword] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [reservations, setReservations] = useState([]);
-  const [loadingList, setLoadingList] = useState(false);
+  const [reservationIdInput, setReservationIdInput] = useState('');
+  const [stayIdInput, setStayIdInput] = useState('');
 
-  const [selectedId, setSelectedId] = useState(null);
-  const [detail, setDetail] = useState(null);
-  const [folio, setFolio] = useState(null);
+  const [detail, setDetail] = useState(null); // ReservationOut
+  const [stay, setStay] = useState(null); // StayOut (có stay_id, folio_id)
+  const [folio, setFolio] = useState(null); // FolioOut
+  const [invoice, setInvoice] = useState(null); // InvoiceOut (có invoice_id)
   const [loadingDetail, setLoadingDetail] = useState(false);
 
   const [paymentForm, setPaymentForm] = useState({
@@ -27,86 +26,95 @@ export default function ReceptionPage() {
   const [submittingAction, setSubmittingAction] = useState(false);
   const [notice, setNotice] = useState({ type: '', text: '' });
 
-  const fetchReservations = useCallback(async () => {
-    setLoadingList(true);
-    try {
-      const params = {};
-      if (keyword.trim()) params.q = keyword.trim();
-      if (statusFilter) params.status = statusFilter;
-
-      const res = await receptionApi.searchReservations(params);
-      const list = Array.isArray(res.data) ? res.data : res.data?.items || [];
-      setReservations(list);
-    } catch (err) {
-      setNotice({ type: 'error', text: err.message || 'Không thể tải danh sách đơn đặt phòng.' });
-    } finally {
-      setLoadingList(false);
-    }
-  }, [keyword, statusFilter]);
-
-  useEffect(() => {
-    fetchReservations();
-  }, [fetchReservations]);
-
-  const loadReservationAndFolio = useCallback(async (id) => {
-    if (!id) return;
+  // Tải đồng bộ Reservation -> Stay (nếu có) -> Folio
+  const loadWorkflowData = useCallback(async ({ reservationId, stayId, knownStay = null }) => {
     setLoadingDetail(true);
     try {
-      const [detailRes, folioRes] = await Promise.allSettled([
-        receptionApi.getReservationDetail(id),
-        folioApi.getByReservation(id),
-      ]);
+      let currentStay = knownStay;
+      let resolvedReservationId = reservationId ? Number(reservationId) : null;
 
-      if (detailRes.status === 'fulfilled') {
-        setDetail(detailRes.value.data);
-      } else {
-        setDetail(null);
-        setNotice({ type: 'error', text: detailRes.reason?.message || 'Không tải được chi tiết đơn.' });
+      // Nếu tra cứu bằng stay_id trước -> lấy reservation_id và folio_id từ StayOut
+      if (!currentStay && stayId) {
+        const stayRes = await stayApi.getById(Number(stayId));
+        currentStay = stayRes.data;
+        if (!resolvedReservationId && currentStay?.reservation_id) {
+          resolvedReservationId = Number(currentStay.reservation_id);
+        }
       }
 
-      if (folioRes.status === 'fulfilled') {
-        setFolio(folioRes.value.data);
+      // Tải chi tiết đơn đặt phòng từ GET /api/reservations/{reservation_id}
+      let currentDetail = null;
+      if (resolvedReservationId) {
+        const detailRes = await receptionApi.getReservationDetail(resolvedReservationId);
+        currentDetail = detailRes.data;
+
+        // Nếu chưa có currentStay nhưng ReservationOut trả về stay_id -> tải StayOut
+        if (!currentStay && currentDetail?.stay_id) {
+          try {
+            const stayRes = await stayApi.getById(currentDetail.stay_id);
+            currentStay = stayRes.data;
+          } catch {
+            // Bỏ qua nếu chưa tải được stay
+          }
+        }
+      }
+
+      setDetail(currentDetail);
+      setStay(currentStay);
+
+      // Tải Folio từ GET /api/folios/{folio_id}
+      const targetFolioId = currentStay?.folio_id || currentDetail?.folio_id;
+      if (targetFolioId) {
+        const folioRes = await folioApi.getById(targetFolioId);
+        setFolio(folioRes.data);
       } else {
         setFolio(null);
       }
+    } catch (err) {
+      setNotice({
+        type: 'error',
+        text: err.message || 'Không tìm thấy thông tin đơn đặt phòng hoặc lượt lưu trú.',
+      });
     } finally {
       setLoadingDetail(false);
     }
   }, []);
 
-  const handleSelectReservation = (id) => {
-    setSelectedId(id);
+  const handleLookup = async (e) => {
+    e.preventDefault();
+    const rId = reservationIdInput.trim();
+    const sId = stayIdInput.trim();
+
+    if (!rId && !sId) {
+      setNotice({ type: 'error', text: 'Vui lòng nhập Mã đơn đặt phòng (Reservation ID) hoặc Mã lưu trú (Stay ID).' });
+      return;
+    }
+
     setNotice({ type: '', text: '' });
-    setPaymentForm({ amount: '', method: 'cash', note: '' });
-    loadReservationAndFolio(id);
+    setInvoice(null);
+    setPaymentForm({ amount: '', method: 'CASH', note: '' });
+    await loadWorkflowData({ reservationId: rId, stayId: sId });
   };
 
-  const getCheckInBlockReason = (resDetail) => {
-    if (!resDetail) return '';
-    if (resDetail.check_in_block_reason) return resDetail.check_in_block_reason;
-
-    const room = resDetail.room || {};
-    const hk = String(room.housekeeping_status || resDetail.housekeeping_status || '').toLowerCase();
-    const mt = String(room.maintenance_status || resDetail.maintenance_status || '').toLowerCase();
-
-    if (hk && !['clean', 'inspected', 'ready', 'sạch'].includes(hk)) {
-      return `Phòng chưa sẵn sàng do trạng thái vệ sinh hiện tại là "${room.housekeeping_status || resDetail.housekeeping_status}" (phòng bẩn/chưa dọn).`;
-    }
-    if (mt && !['none', 'ok', 'normal', 'operational', 'bình thường'].includes(mt)) {
-      return `Phòng đang tạm ngưng phục vụ do trạng thái bảo trì: "${room.maintenance_status || resDetail.maintenance_status}".`;
-    }
-    return '';
-  };
-
+  // 1. Check-in: POST /api/reservations/{reservation_id}/check-in -> trả về StayOut (stay_id, folio_id)
   const handleCheckIn = async () => {
-    if (submittingAction || !detail) return;
+    const resId = detail?.reservation_id || detail?.id;
+    if (submittingAction || !resId) return;
+
     setSubmittingAction(true);
     setNotice({ type: '', text: '' });
-
     try {
-      await receptionApi.checkIn(detail.id);
-      setNotice({ type: 'success', text: `Check-in thành công cho đơn #${detail.id}.` });
-      await Promise.all([loadReservationAndFolio(detail.id), fetchReservations()]);
+      const res = await receptionApi.checkIn(resId);
+      const createdStay = res.data;
+      setStay(createdStay);
+      if (createdStay?.stay_id) {
+        setStayIdInput(String(createdStay.stay_id));
+      }
+      setNotice({
+        type: 'success',
+        text: `Check-in thành công! Mã lưu trú (Stay ID): #${createdStay?.stay_id}, Mã Folio: #${createdStay?.folio_id}.`,
+      });
+      await loadWorkflowData({ reservationId: resId, knownStay: createdStay });
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Check-in thất bại.' });
     } finally {
@@ -114,9 +122,36 @@ export default function ReceptionPage() {
     }
   };
 
+  // 2. Xuất hóa đơn từ Folio: POST /api/folios/{folio_id}/invoices -> trả về InvoiceOut
+  const handleIssueInvoice = async () => {
+    const folioId = folio?.folio_id || stay?.folio_id;
+    if (submittingAction || !folioId) return;
+
+    setSubmittingAction(true);
+    setNotice({ type: '', text: '' });
+    try {
+      const res = await folioApi.issueInvoice(folioId);
+      setInvoice(res.data);
+      setPaymentForm((prev) => ({
+        ...prev,
+        amount: String(res.data?.balance_due ?? folio?.balance_due ?? ''),
+      }));
+      setNotice({
+        type: 'success',
+        text: `Đã xuất/cập nhật Hóa đơn #${res.data?.invoice_id} từ Folio #${folioId}.`,
+      });
+    } catch (err) {
+      setNotice({ type: 'error', text: err.message || 'Không thể xuất hóa đơn từ Folio.' });
+    } finally {
+      setSubmittingAction(false);
+    }
+  };
+
+  // 3. Ghi nhận thanh toán vào Hóa đơn: POST /api/invoices/{invoice_id}/payments
   const handleRecordPayment = async (e) => {
     e.preventDefault();
-    if (submittingAction || !folio?.id) return;
+    const invoiceId = invoice?.invoice_id;
+    if (submittingAction || !invoiceId) return;
 
     const numericAmount = Number(paymentForm.amount);
     if (!numericAmount || numericAmount <= 0) {
@@ -127,14 +162,27 @@ export default function ReceptionPage() {
     setSubmittingAction(true);
     setNotice({ type: '', text: '' });
     try {
-      await folioApi.recordPayment(folio.id, {
+      const payRes = await invoiceApi.recordPayment(invoiceId, {
         amount: numericAmount,
         method: paymentForm.method,
-        note: paymentForm.note.trim() || undefined,
+        ...(paymentForm.note.trim() ? { note: paymentForm.note.trim() } : {}),
       });
-      setNotice({ type: 'success', text: 'Đã ghi nhận thanh toán vào Folio.' });
-      setPaymentForm({ amount: '', method: 'cash', note: '' });
-      await loadReservationAndFolio(detail.id);
+
+      // Cập nhật lại trạng thái hóa đơn mới nhất
+      const invRes = await invoiceApi.getById(invoiceId);
+      setInvoice(invRes.data);
+
+      setNotice({
+        type: 'success',
+        text: `Đã thu ${formatCurrency(numericAmount)} (${paymentForm.method}). Công nợ còn lại: ${formatCurrency(
+          payRes.data?.balance_due ?? invRes.data?.balance_due
+        )}.`,
+      });
+      setPaymentForm({ amount: '', method: 'CASH', note: '' });
+
+      // Tải lại Folio & Reservation để đồng bộ số dư
+      const resId = detail?.reservation_id || detail?.id;
+      await loadWorkflowData({ reservationId: resId, stayId: stay?.stay_id, knownStay: stay });
     } catch (err) {
       setNotice({ type: 'error', text: err.message || 'Không thể ghi nhận thanh toán.' });
     } finally {
@@ -142,33 +190,44 @@ export default function ReceptionPage() {
     }
   };
 
+  // 4. Check-out: POST /api/stays/{stay_id}/check-out
   const handleCheckOut = async () => {
-    if (submittingAction || !detail) return;
+    const targetStayId = stay?.stay_id || Number(stayIdInput);
+    if (submittingAction || !targetStayId) {
+      setNotice({ type: 'error', text: 'Thiếu Mã lưu trú (Stay ID) để thực hiện Check-out.' });
+      return;
+    }
+
     setSubmittingAction(true);
     setNotice({ type: '', text: '' });
-
     try {
-      await receptionApi.checkOut(detail.id);
-      setNotice({ type: 'success', text: `Check-out hoàn tất cho đơn #${detail.id}.` });
-      await Promise.all([loadReservationAndFolio(detail.id), fetchReservations()]);
+      const res = await stayApi.checkOut(targetStayId);
+      setStay(res.data);
+      setNotice({
+        type: 'success',
+        text: `Check-out hoàn tất cho lượt lưu trú #${targetStayId}! Phòng đã chuyển sang trạng thái cần dọn (DIRTY).`,
+      });
+      const resId = detail?.reservation_id || detail?.id || res.data?.reservation_id;
+      await loadWorkflowData({ reservationId: resId, stayId: targetStayId, knownStay: res.data });
     } catch (err) {
-      setNotice({ type: 'error', text: err.message || 'Check-out thất bại. Kiểm tra lại công nợ hoặc dịch vụ chưa hoàn tất.' });
+      setNotice({
+        type: 'error',
+        text: err.message || 'Check-out thất bại. Vui lòng kiểm tra công nợ hoặc các dịch vụ chưa hoàn tất.',
+      });
     } finally {
       setSubmittingAction(false);
     }
   };
 
-  const checkInReason = getCheckInBlockReason(detail);
-  const statusNormalized = String(detail?.status || '').toLowerCase();
-  const canCheckIn = ['confirmed', 'pending', 'booked'].includes(statusNormalized) && !checkInReason;
-  const canCheckOut = ['checked_in', 'in_house'].includes(statusNormalized);
-
-  const pendingServices = folio?.pending_services || detail?.pending_services || [];
+  const statusNormalized = String(stay?.status || detail?.status || '').toUpperCase();
+  const canCheckIn = ['CONFIRMED', 'PENDING', 'BOOKED'].includes(statusNormalized);
+  const canCheckOut = ['CHECKED_IN', 'ACTIVE', 'IN_HOUSE'].includes(statusNormalized) && Boolean(stay?.stay_id || stayIdInput);
   const balanceDue = Number(folio?.balance_due ?? 0);
+  const reservationIdDisplay = detail?.reservation_id || detail?.id;
 
   return (
     <div className="main-container">
-      <h1 style={{ marginBottom: 16 }}>Lễ tân — Check-in/ Check-out</h1>
+      <h1 style={{ marginBottom: 16 }}>Lễ tân — Check-in / Thanh toán / Check-out</h1>
 
       {notice.text && (
         <div role={notice.type === 'error' ? 'alert' : 'status'} className={`rc-alert rc-alert-${notice.type}`}>
@@ -177,268 +236,232 @@ export default function ReceptionPage() {
         </div>
       )}
 
-      {/* 1. Tìm đơn */}
+      {/* 1. Tra cứu đơn đặt phòng hoặc lượt lưu trú */}
       <div className="reception-panel">
-        <form
-          className="reception-search-bar"
-          onSubmit={(e) => {
-            e.preventDefault();
-            fetchReservations();
-          }}
-        >
+        <h2 style={{ marginBottom: 10 }}>Tra cứu hồ sơ khách</h2>
+        <form className="reception-search-bar" onSubmit={handleLookup}>
           <input
-            type="text"
+            type="number"
+            min={1}
             className="reception-input"
-            style={{ flex: 2, minWidth: 220 }}
-            placeholder="Tìm theo mã đơn, tên khách, SĐT, số phòng..."
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
+            style={{ flex: 1, minWidth: 200 }}
+            placeholder="Nhập Mã đơn (Reservation ID), ví dụ: 1"
+            value={reservationIdInput}
+            onChange={(e) => setReservationIdInput(e.target.value)}
           />
-          <select
+          <input
+            type="number"
+            min={1}
             className="reception-input"
-            style={{ flex: 1, minWidth: 160 }}
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="">Tất cả trạng thái</option>
-            <option value="confirmed">Đã xác nhận (Confirmed)</option>
-            <option value="checked_in">Đang lưu trú (Checked-in)</option>
-            <option value="checked_out">Đã trả phòng (Checked-out)</option>
-            <option value="cancelled">Đã hủy (Cancelled)</option>
-          </select>
-          <button type="submit" className="rc-btn rc-btn-primary" disabled={loadingList}>
-            {loadingList ? 'Đang tìm...' : 'Tìm đơn'}
+            style={{ flex: 1, minWidth: 200 }}
+            placeholder="Hoặc Mã lưu trú (Stay ID), ví dụ: 1"
+            value={stayIdInput}
+            onChange={(e) => setStayIdInput(e.target.value)}
+          />
+          <button type="submit" className="rc-btn rc-btn-primary" disabled={loadingDetail}>
+            {loadingDetail ? 'Đang tải...' : 'Tải hồ sơ'}
           </button>
         </form>
       </div>
 
-      {/* 2. Bảng danh sách đơn */}
-      <div className="reception-panel" style={{ overflowX: 'auto' }}>
-        <h2 style={{ marginBottom: 12 }}>Danh sách đơn đặt phòng ({reservations.length})</h2>
-        {loadingList ? (
-          <p>Đang tải danh sách đơn...</p>
-        ) : reservations.length === 0 ? (
-          <p>Không tìm thấy đơn đặt phòng nào.</p>
-        ) : (
-          <table className="reception-table">
-            <thead>
-              <tr>
-                <th>Mã đơn</th>
-                <th>Khách chính</th>
-                <th>Phòng</th>
-                <th>Nhận - Trả</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {reservations.map((item) => (
-                <tr key={item.id} style={{ background: selectedId === item.id ? '#eff6ff' : 'transparent' }}>
-                  <td><strong>#{item.id}</strong></td>
-                  <td>{item.guest_name || item.user?.full_name || item.user?.email || '—'}</td>
-                  <td>{item.room_number || item.room?.room_number || item.room_id}</td>
-                  <td>{item.check_in} → {item.check_out}</td>
-                  <td><span className="rc-badge">{item.status}</span></td>
-                  <td>
+      {/* 2. Chi tiết hồ sơ, Check-in, Folio, Hóa đơn & Check-out */}
+      {(detail || stay) && (
+        <div className="reception-panel">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+            <h2>
+              {reservationIdDisplay ? `Đơn đặt phòng #${reservationIdDisplay}` : ''}
+              {stay?.stay_id ? ` • Lưu trú #${stay.stay_id}` : ''}
+            </h2>
+            <span className="rc-badge">Trạng thái: {stay?.status || detail?.status || '—'}</span>
+          </div>
+
+          {detail && (
+            <div className="reception-detail-grid">
+              <div>
+                <p><strong>Mã khách chính (Guest ID):</strong> {detail.guest_id ?? '—'}</p>
+                <p><strong>Mã giảm giá:</strong> {detail.discount_code || 'Không có'}</p>
+                {detail.note && <p><strong>Ghi chú:</strong> {detail.note}</p>}
+              </div>
+              <div>
+                <p>
+                  <strong>Danh sách phòng:</strong>{' '}
+                  {Array.isArray(detail.rooms) && detail.rooms.length > 0
+                    ? detail.rooms
+                        .map((r) => `Phòng ${r.room_number || r.room_id} (${r.check_in} → ${r.check_out})`)
+                        .join('; ')
+                    : '—'}
+                </p>
+                {stay?.actual_check_in && <p><strong>Giờ nhận phòng thực tế:</strong> {stay.actual_check_in}</p>}
+                {stay?.actual_check_out && <p><strong>Giờ trả phòng thực tế:</strong> {stay.actual_check_out}</p>}
+              </div>
+            </div>
+          )}
+
+          {/* Bước A: Check-in */}
+          {canCheckIn && (
+            <div className="reception-action-box">
+              <h3 style={{ marginBottom: 8 }}>1. Nhận phòng (Check-in)</h3>
+              <p style={{ fontSize: 14, marginBottom: 10, color: '#374151' }}>
+                Hệ thống sẽ kiểm tra điều kiện phòng sạch (CLEAN) và không bảo trì trước khi tạo Stay & Folio.
+              </p>
+              <button
+                type="button"
+                className="rc-btn rc-btn-success"
+                disabled={submittingAction}
+                onClick={handleCheckIn}
+              >
+                {submittingAction ? 'Đang Check-in...' : 'Xác nhận Check-in'}
+              </button>
+            </div>
+          )}
+
+          {/* Bước B: Folio & Bảng tính tiền chi tiết */}
+          {folio && (
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                <h3 style={{ margin: 0 }}>2. Bảng tính tiền Folio #{folio.folio_id}</h3>
+                <span className="rc-badge">Folio: {folio.status}</span>
+              </div>
+
+              <table className="reception-table" style={{ marginBottom: 14 }}>
+                <tbody>
+                  <tr>
+                    <td><strong>Tiền phòng</strong></td>
+                    <td>{formatCurrency(folio.room_subtotal)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Tiền dịch vụ</strong></td>
+                    <td>{formatCurrency(folio.service_subtotal)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Giảm giá</strong></td>
+                    <td>-{formatCurrency(folio.discount_amount ?? 0)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Tạm tính trước thuế (Net)</strong></td>
+                    <td>{formatCurrency(folio.net_subtotal)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Thuế VAT (8%)</strong></td>
+                    <td>{formatCurrency(folio.tax_amount)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Tổng sau thuế (Gross Total)</strong></td>
+                    <td><strong>{formatCurrency(folio.gross_total)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td><strong>Đã thanh toán</strong></td>
+                    <td>{formatCurrency(folio.paid_total)}</td>
+                  </tr>
+                  <tr>
+                    <td><strong>Còn phải thu (Balance Due)</strong></td>
+                    <td>
+                      <strong style={{ color: balanceDue > 0 ? '#dc2626' : '#16a34a' }}>
+                        {formatCurrency(folio.balance_due)}
+                      </strong>
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {/* Bước C: Xuất hóa đơn -> Thu tiền */}
+              {canCheckOut && (
+                <div className="reception-action-box">
+                  <h3 style={{ marginBottom: 8 }}>3. Xuất hóa đơn & Ghi nhận thanh toán</h3>
+                  <div style={{ marginBottom: 12 }}>
                     <button
                       type="button"
                       className="rc-btn rc-btn-primary"
-                      style={{ padding: '5px 10px' }}
-                      onClick={() => handleSelectReservation(item.id)}
+                      disabled={submittingAction}
+                      onClick={handleIssueInvoice}
                     >
-                      {selectedId === item.id ? 'Đang xem' : 'Chi tiết & Xử lý'}
+                      {submittingAction
+                        ? 'Đang xử lý...'
+                        : invoice
+                        ? `Cập nhật lại Hóa đơn #${invoice.invoice_id}`
+                        : 'Xuất Hóa đơn từ Folio'}
                     </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-      </div>
+                  </div>
 
-      {/* 3. Chi tiết đơn, Check-in, Folio, Thanh toán & Check-out */}
-      {selectedId && (
-        <div className="reception-panel">
-          {loadingDetail ? (
-            <p>Đang tải chi tiết đơn và Folio...</p>
-          ) : detail ? (
-            <>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-                <h2>Chi tiết đơn #{detail.id}</h2>
-                <span className="rc-badge">Trạng thái: {detail.status}</span>
-              </div>
+                  {invoice && (
+                    <form onSubmit={handleRecordPayment}>
+                      <p style={{ fontSize: 14, marginBottom: 10 }}>
+                        <strong>Hóa đơn #{invoice.invoice_id}</strong> • Trạng thái:{' '}
+                        <span className="rc-badge">{invoice.status}</span> • Còn nợ:{' '}
+                        <strong>{formatCurrency(invoice.balance_due)}</strong>
+                      </p>
 
-              <div className="reception-detail-grid">
-                <div>
-                  <p><strong>Khách đặt:</strong> {detail.guest_name || detail.user?.full_name || detail.user?.email || '—'}</p>
-                  <p><strong>Số lượng khách:</strong> {detail.guests_count || 1}</p>
-                  {Array.isArray(detail.guest_names) && detail.guest_names.length > 0 && (
-                    <p><strong>Khách đi cùng:</strong> {detail.guest_names.join(', ')}</p>
-                  )}
-                  {detail.promo_code && (
-                    <p><strong>Mã giảm giá:</strong> {detail.promo_code}</p>
-                  )}
-                </div>
-                <div>
-                  <p>
-                    <strong>Phòng:</strong>{' '}
-                    {Array.isArray(detail.rooms) && detail.rooms.length > 0
-                      ? detail.rooms.map((r) => r.room_number).join(', ')
-                      : detail.room_number || detail.room?.room_number || detail.room_id}
-                  </p>
-                  <p><strong>Thời gian:</strong> {detail.check_in} → {detail.check_out}</p>
-                  <p><strong>Vệ sinh phòng:</strong> {detail.room?.housekeeping_status || detail.housekeeping_status || '—'}</p>
-                  <p><strong>Bảo trì phòng:</strong> {detail.room?.maintenance_status || detail.maintenance_status || '—'}</p>
-                </div>
-              </div>
-
-              {/* Check-in */}
-              {['confirmed', 'pending', 'booked'].includes(statusNormalized) && (
-                <div className="reception-action-box">
-                  <h3 style={{ marginBottom: 8 }}>Thao tác nhận phòng (Check-in)</h3>
-                  {checkInReason && (
-                    <div className="rc-alert rc-alert-warning">
-                      <strong>Không đủ điều kiện Check-in:</strong> {checkInReason}
-                    </div>
-                  )}
-                  <button
-                    type="button"
-                    className="rc-btn rc-btn-success"
-                    disabled={!canCheckIn || submittingAction}
-                    onClick={handleCheckIn}
-                  >
-                    {submittingAction ? 'Đang xử lý...' : 'Xác nhận Check-in'}
-                  </button>
-                </div>
-              )}
-
-              {/* Folio từ API */}
-              <div style={{ marginBottom: 20 }}>
-                <h3 style={{ marginBottom: 10 }}>Thông tin Folio & Hóa đơn (từ API)</h3>
-                {!folio ? (
-                  <p style={{ color: '#4b5563' }}>Chưa có dữ liệu Folio cho đơn này.</p>
-                ) : (
-                  <>
-                    <table className="reception-table" style={{ marginBottom: 14 }}>
-                      <tbody>
-                        <tr>
-                          <td><strong>Trạng thái hóa đơn</strong></td>
-                          <td><span className="rc-badge">{folio.invoice_status || folio.status || '—'}</span></td>
-                        </tr>
-                        <tr>
-                          <td><strong>Tiền phòng</strong></td>
-                          <td>{formatCurrency(folio.room_charge ?? folio.subtotal)}</td>
-                        </tr>
-                        <tr>
-                          <td><strong>Dịch vụ phát sinh</strong></td>
-                          <td>{formatCurrency(folio.service_charges ?? 0)}</td>
-                        </tr>
-                        <tr>
-                          <td><strong>Giảm giá</strong></td>
-                          <td>{formatCurrency(folio.discount_amount ?? 0)}</td>
-                        </tr>
-                        <tr>
-                          <td><strong>Tổng phải trả</strong></td>
-                          <td><strong>{formatCurrency(folio.total_amount)}</strong></td>
-                        </tr>
-                        <tr>
-                          <td><strong>Đã thanh toán</strong></td>
-                          <td>{formatCurrency(folio.paid_amount ?? 0)}</td>
-                        </tr>
-                        <tr>
-                          <td><strong>Công nợ còn lại</strong></td>
-                          <td>
-                            <strong style={{ color: balanceDue > 0 ? '#dc2626' : '#16a34a' }}>
-                              {formatCurrency(folio.balance_due)}
-                            </strong>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    {/* Thu tiền mặt / chuyển khoản */}
-                    {canCheckOut && (
-                      <form onSubmit={handleRecordPayment} className="reception-action-box">
-                        <h4 style={{ marginBottom: 10 }}>Ghi nhận thanh toán</h4>
-                        <div className="reception-payment-grid">
-                          <div>
-                            <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Số tiền (VNĐ)</label>
-                            <input
-                              type="number"
-                              min="1"
-                              className="reception-input"
-                              style={{ width: '100%' }}
-                              value={paymentForm.amount}
-                              onChange={(e) => setPaymentForm((p) => ({ ...p, amount: e.target.value }))}
-                              disabled={submittingAction}
-                              placeholder="Nhập số tiền..."
-                            />
-                          </div>
-                          <div>
-                            <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Hình thức</label>
-                            <select
-                              className="reception-input"
-                              style={{ width: '100%' }}
-                              value={paymentForm.method}
-                              onChange={(e) => setPaymentForm((p) => ({ ...p, method: e.target.value }))}
-                              disabled={submittingAction}
-                            >
-                              <option value="CASH">Tiền mặt (Cash)</option>
-                              <option value="TRANSFER">Chuyển khoản (Transfer)</option>
-                            </select>
-                          </div>
-                          <div>
-                            <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Ghi chú</label>
-                            <input
-                              type="text"
-                              className="reception-input"
-                              style={{ width: '100%' }}
-                              value={paymentForm.note}
-                              onChange={(e) => setPaymentForm((p) => ({ ...p, note: e.target.value }))}
-                              disabled={submittingAction}
-                              placeholder="Mã giao dịch / ghi chú..."
-                            />
-                          </div>
-                          <button type="submit" className="rc-btn rc-btn-primary" disabled={submittingAction}>
-                            {submittingAction ? 'Đang lưu...' : 'Ghi nhận thu tiền'}
-                          </button>
+                      <div className="reception-payment-grid">
+                        <div>
+                          <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Số tiền thu (VNĐ)</label>
+                          <input
+                            type="number"
+                            min="1"
+                            className="reception-input"
+                            style={{ width: '100%' }}
+                            value={paymentForm.amount}
+                            onChange={(e) => setPaymentForm((p) => ({ ...p, amount: e.target.value }))}
+                            disabled={submittingAction}
+                            placeholder="Nhập số tiền..."
+                          />
                         </div>
-                      </form>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Check-out */}
-              {canCheckOut && (
-                <div className="reception-checkout-box">
-                  <h3 style={{ marginBottom: 8 }}>Thao tác trả phòng (Check-out)</h3>
-
-                  {balanceDue > 0 && (
-                    <div className="rc-alert rc-alert-warning">
-                      <strong>Cảnh báo công nợ:</strong> Khách còn nợ <strong>{formatCurrency(balanceDue)}</strong>. Vui lòng thu đủ trước khi hoàn tất check-out.
-                    </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Hình thức</label>
+                          <select
+                            className="reception-input"
+                            style={{ width: '100%' }}
+                            value={paymentForm.method}
+                            onChange={(e) => setPaymentForm((p) => ({ ...p, method: e.target.value }))}
+                            disabled={submittingAction}
+                          >
+                            <option value="CASH">Tiền mặt (CASH)</option>
+                            <option value="TRANSFER">Chuyển khoản (TRANSFER)</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Ghi chú</label>
+                          <input
+                            type="text"
+                            className="reception-input"
+                            style={{ width: '100%' }}
+                            value={paymentForm.note}
+                            onChange={(e) => setPaymentForm((p) => ({ ...p, note: e.target.value }))}
+                            disabled={submittingAction}
+                            placeholder="Mã tham chiếu..."
+                          />
+                        </div>
+                        <button type="submit" className="rc-btn rc-btn-success" disabled={submittingAction}>
+                          {submittingAction ? 'Đang lưu...' : 'Ghi nhận thanh toán'}
+                        </button>
+                      </div>
+                    </form>
                   )}
-
-                  {Array.isArray(pendingServices) && pendingServices.length > 0 && (
-                    <div className="rc-alert rc-alert-warning">
-                      <strong>Dịch vụ chưa hoàn tất ({pendingServices.length}):</strong>{' '}
-                      {pendingServices.map((s) => s.name || s.service_name || `#${s.id}`).join(', ')}
-                    </div>
-                  )}
-
-                  <button
-                    type="button"
-                    className="rc-btn rc-btn-danger"
-                    disabled={submittingAction}
-                    onClick={handleCheckOut}
-                  >
-                    {submittingAction ? 'Đang xử lý...' : 'Xác nhận Check-out'}
-                  </button>
                 </div>
               )}
-            </>
-          ) : null}
+            </div>
+          )}
+
+          {/* Bước D: Check-out */}
+          {canCheckOut && (
+            <div className="reception-checkout-box">
+              <h3 style={{ marginBottom: 8 }}>4. Trả phòng (Check-out)</h3>
+
+              {balanceDue > 0 && (
+                <div className="rc-alert rc-alert-warning">
+                  <strong>Cảnh báo công nợ:</strong> Khách còn nợ <strong>{formatCurrency(balanceDue)}</strong>. Backend sẽ chặn Check-out nếu chưa thu đủ tiền.
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="rc-btn rc-btn-danger"
+                disabled={submittingAction}
+                onClick={handleCheckOut}
+              >
+                {submittingAction ? 'Đang Check-out...' : `Xác nhận Check-out (Stay #${stay?.stay_id || stayIdInput})`}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
