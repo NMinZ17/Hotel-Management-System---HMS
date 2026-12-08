@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { roomApi } from '../lib/api';
-import FilterBar from '../components/common/FilterBar';
+
 const ROOM_IMAGES = [
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
   'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
@@ -16,37 +16,19 @@ export default function RoomsPage() {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [searchParams] = useSearchParams();
+  const headerSearchText = searchParams.get('q') || '';
 
-  // Bộ lọc trên Header & Thanh tìm kiếm
-  const [searchText, setSearchText] = useState('');
+  // Bộ lọc & Thanh tìm kiếm
   const [checkIn, setCheckIn] = useState('');
   const [checkOut, setCheckOut] = useState('');
   const [capacityInput, setCapacityInput] = useState('');
   const [appliedFilter, setAppliedFilter] = useState({ capacity: 0 });
   const [sortBy, setSortBy] = useState('default');
   const [selectedRoomType, setSelectedRoomType] = useState('ALL');
-  const filterConfig = [
-    {
-      key: 'checkIn',
-      label: 'Ngày đặt',
-      type: 'date',
-    },
-    {
-      key: 'checkOut',
-      label: 'Ngày trả',
-      type: 'date',
-    },
-    {
-      key: 'capacityInput',
-      label: 'Sức chứa',
-      type: 'number',
-      placeholder: 'Số người',
-    },
-  ];
 
   // Phân trang & Modal
   const [currentPage, setCurrentPage] = useState(1);
-  const [availableTypeIds, setAvailableTypeIds] = useState(null);
   const [detailRoom, setDetailRoom] = useState(null);
 
   useEffect(() => {
@@ -65,6 +47,11 @@ export default function RoomsPage() {
     fetchRooms();
   }, []);
 
+  // Reset về trang 1 khi từ khóa tìm kiếm trên header thay đổi
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [headerSearchText]);
+
   // Danh sách loại phòng duy nhất cho dropdown Bộ lọc/sắp xếp
   const roomTypes = useMemo(() => {
     const map = new Map();
@@ -80,8 +67,8 @@ export default function RoomsPage() {
   const filteredRooms = useMemo(() => {
     let result = [...rooms];
 
-    if (searchText.trim()) {
-      const kw = searchText.toLowerCase();
+    if (headerSearchText.trim()) {
+      const kw = headerSearchText.toLowerCase();
       result = result.filter(
         (r) =>
           (r.room_number || '').toLowerCase().includes(kw) ||
@@ -93,10 +80,6 @@ export default function RoomsPage() {
       result = result.filter(
         (r) => (r.room_type?.max_guests || 0) >= appliedFilter.capacity
       );
-    }
-
-    if (availableTypeIds !== null) {
-      result = result.filter((r) => availableTypeIds.has(r.room_type_id));
     }
 
     if (selectedRoomType !== 'ALL') {
@@ -116,7 +99,7 @@ export default function RoomsPage() {
     }
 
     return result;
-  }, [rooms, searchText, appliedFilter, availableTypeIds, selectedRoomType, sortBy]);
+  }, [rooms, headerSearchText, appliedFilter, selectedRoomType, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ITEMS_PER_PAGE));
   const paginatedRooms = filteredRooms.slice(
@@ -124,143 +107,90 @@ export default function RoomsPage() {
     currentPage * ITEMS_PER_PAGE
   );
 
-  const handleApplySearch = async () => {
-    const guests = Number(capacityInput) || 1;
-    setError(null);
-
-    if (checkIn || checkOut) {
-      if (!checkIn || !checkOut) {
-        setError('Vui lòng chọn đầy đủ cả ngày đặt và ngày trả phòng.');
-        return;
-      }
-      try {
-        const res = await roomApi.searchAvailable({
-          check_in: checkIn,
-          check_out: checkOut,
-          guests,
-        });
-        const items = Array.isArray(res.data) ? res.data : [];
-        setAvailableTypeIds(
-          new Set(
-            items
-              .filter((item) => item.available_rooms > 0)
-              .map((item) => item.room_type?.room_type_id)
-              .filter((id) => id != null)
-          )
-        );
-      } catch (err) {
-        setError(err.message || 'Không thể kiểm tra phòng trống theo ngày.');
-        return;
-      }
-    } else {
-      setAvailableTypeIds(null);
-    }
-
+  const handleApplySearch = () => {
     setAppliedFilter({ capacity: Number(capacityInput) || 0 });
     setCurrentPage(1);
   };
-  const handleFilterChange = (key, value) => {
-    if (key === 'checkIn') setCheckIn(value);
-    if (key === 'checkOut') setCheckOut(value);
-    if (key === 'capacityInput') setCapacityInput(value);
-  };
 
-  const handleResetFilters = () => {
-    setCheckIn('');
-    setCheckOut('');
-    setCapacityInput('');
-    setAppliedFilter({ capacity: 0 });
-    setAvailableTypeIds(null);
-    setError(null);
-    setCurrentPage(1);
-  };
-
+  const today = new Date().toISOString().split('T')[0];
   return (
     <div>
-      {/* HEADER TRANG CHỦ */}
-      <header className="home-header">
-        <div className="brand-group" onClick={() => navigate('/rooms')}>
-          <div className="brand-logo">Logo</div>
-          <span className="brand-name">HMS Demo Hotel</span>
-        </div>
-
-        <div className="header-actions">
-          <input
-            type="text"
-            className="header-search-input"
-            placeholder="Tìm kiếm số phòng, loại phòng..."
-            value={searchText}
-            onChange={(e) => {
-              setSearchText(e.target.value);
-              setCurrentPage(1);
-            }}
-          />
-          <button
-            type="button"
-            className="header-login-btn"
-            onClick={() => navigate('/login')}
-          >
-            Login
-          </button>
-        </div>
-      </header>
-
-      {/* NỘI DUNG CHÍNH */}
       <main className="main-container">
         {/* THANH TÌM KIẾM & BỘ LỌC */}
-       <section className="filter-toolbar">
-        <div className="filter-left-group">
-          <FilterBar
-            filters={filterConfig}
-            values={{
-              checkIn,
-              checkOut,
-              capacityInput,
-            }}
-            onChange={handleFilterChange}
-            onReset={handleResetFilters}
-          />
+        <section className="filter-toolbar">
+          <div className="filter-left-group">
+            <div className="filter-box">
+              <span>Ngày đặt:</span>
+              <input
+                type="date"
+                min={today}
+                value={checkIn}
+                onChange={(e) => {
+                  const newCheckIn = e.target.value;
+                  setCheckIn(newCheckIn);
+                  if (checkOut && checkOut <= newCheckIn) {
+                    setCheckOut('');
+                  }
+                }}
+              />
+            </div>
 
-          <button
-            type="button"
-            className="btn-search"
-            onClick={handleApplySearch}
-          >
-            Tìm
-          </button>
-        </div>
+            <div className="filter-box">
+              <span>Ngày trả:</span>
+              <input
+                type="date"
+                min={checkIn || today}
+                value={checkOut}
+                onChange={(e) => setCheckOut(e.target.value)}
+              />
+            </div>
 
-        <div style={{ display: 'flex', gap: 10 }}>
-          <select
-            className="sort-select"
-            value={selectedRoomType}
-            onChange={(e) => {
-              setSelectedRoomType(e.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="ALL">Loại phòng: Tất cả</option>
-            {roomTypes.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+            <div className="filter-box">
+              <span>Sức chứa:</span>
+              <input
+                type="number"
+                min={1}
+                max={10}
+                placeholder="Số người"
+                style={{ width: 85 }}
+                value={capacityInput}
+                onChange={(e) => setCapacityInput(e.target.value)}
+              />
+            </div>
 
-          <select
-            className="sort-select"
-            value={sortBy}
-            onChange={(e) => {
-              setSortBy(e.target.value);
-              setCurrentPage(1);
-            }}
-          >
-            <option value="default">Bộ lọc/sắp xếp</option>
-            <option value="price_asc">Giá: Thấp → Cao</option>
-            <option value="price_desc">Giá: Cao → Thấp</option>
-          </select>
-        </div>
-      </section>
+            <button type="button" className="btn-search" onClick={handleApplySearch}>
+              Tìm
+            </button>
+          </div>
+
+          <div style={{ display: 'flex', gap: 10 }}>
+            <select
+              className="sort-select"
+              value={selectedRoomType}
+              onChange={(e) => {
+                setSelectedRoomType(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="ALL">Loại phòng: Tất cả</option>
+              {roomTypes.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+
+            <select
+              className="sort-select"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value)}
+            >
+              <option value="default">Bộ lọc/sắp xếp</option>
+              <option value="price_asc">Giá: Thấp → Cao</option>
+              <option value="price_desc">Giá: Cao → Thấp</option>
+            </select>
+          </div>
+        </section>
 
         {/* TRẠNG THÁI LOADING / LỖI / LƯỚI PHÒNG */}
         {loading && <p>Đang tải danh sách phòng...</p>}
@@ -334,25 +264,43 @@ export default function RoomsPage() {
         )}
       </main>
 
-      {/* MODAL CHI TIẾT PHÒNG */}
+      {/* MODAL XEM CHI TIẾT PHÒNG */}
       {detailRoom && (
-        <div className="modal-backdrop" onClick={() => setDetailRoom(null)}>
+        <div className="modal-overlay" onClick={() => setDetailRoom(null)}>
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-            <h2 style={{ marginTop: 0 }}>
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={() => setDetailRoom(null)}
+              aria-label="Đóng"
+            >
+              ✕
+            </button>
+            <img
+              src={detailRoom.imageUrl}
+              alt={`Phòng ${detailRoom.room_number}`}
+              style={{ width: '100%', height: 220, objectFit: 'cover', borderRadius: 6, marginBottom: 14 }}
+            />
+            <h2 style={{ marginBottom: 8 }}>
               Phòng {detailRoom.room_number} — {detailRoom.room_type?.name || 'Phòng tiêu chuẩn'}
             </h2>
-            <p><strong>Tầng:</strong> {detailRoom.floor ?? '—'}</p>
-            <p><strong>Sức chứa tối đa:</strong> {detailRoom.room_type?.max_guests ?? '—'} khách</p>
-            <p>
-              <strong>Giá cơ bản:</strong>{' '}
-              {detailRoom.room_type?.base_price != null
-                ? `${Number(detailRoom.room_type.base_price).toLocaleString('vi-VN')} VNĐ / đêm`
-                : '—'}
+            <p style={{ marginBottom: 6 }}>
+              <strong>Tầng:</strong> {detailRoom.floor} • <strong>Sức chứa tối đa:</strong> {detailRoom.room_type?.max_guests ?? 2} khách
             </p>
-            <p><strong>Vệ sinh:</strong> {detailRoom.housekeeping_status || '—'}</p>
-            <p><strong>Bảo trì:</strong> {detailRoom.maintenance_status || '—'}</p>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
-              <button type="button" className="btn-search" onClick={() => setDetailRoom(null)}>
+            <p style={{ marginBottom: 14 }}>
+              <strong>Giá niêm yết:</strong> {Number(detailRoom.room_type?.base_price || 0).toLocaleString('vi-VN')} VNĐ / đêm
+            </p>
+            {detailRoom.room_type?.description && (
+              <p style={{ marginBottom: 16, color: '#4b5563', fontSize: 14 }}>
+                {detailRoom.room_type.description}
+              </p>
+            )}
+            <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn-search"
+                onClick={() => setDetailRoom(null)}
+              >
                 Đóng
               </button>
               <button

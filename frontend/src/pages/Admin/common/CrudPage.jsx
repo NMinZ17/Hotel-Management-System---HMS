@@ -59,15 +59,17 @@ export default function CrudPage({ config }) {
           Xuất báo cáo
         </button>
 
-        <button
-          type="button"
-          className="btn-primary"
-          disabled={!config.onSave}
-          onClick={() => setModal({ mode: 'add' })}
-        >
-          <Glyph name="plus" size={15} />
-          {config.addLabel}
-        </button>
+        {config.onSave && config.addLabel && (
+          <button
+            type="button"
+            className="btn-primary"
+            style={{ color: '#ffffff' }}
+            onClick={() => setModal({ mode: 'add' })}
+          >
+            <Glyph name="plus" size={15} />
+            {config.addLabel}
+          </button>
+        )}
       </PageHead>
 
       <section
