@@ -119,6 +119,8 @@ const Layout = ({ children }) => {
         </div>
     );
 };
+import AdminApp from './pages/Admin/AdminPages';
+import StaffPages from './pages/staff/StaffPages';
 
 function App() {
   return (

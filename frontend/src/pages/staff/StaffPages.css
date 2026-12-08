@@ -173,14 +173,25 @@
 
 .staff-status-clean,
 .staff-status-available,
+<<<<<<< HEAD
 .staff-status-confirmed {
+=======
+.staff-status-confirmed,
+.staff-status-completed,
+.staff-status-ok {
+>>>>>>> origin/merge
   background: #E3F1E9;
   color: #28734B;
 }
 
 .staff-status-dirty,
 .staff-status-pending,
+<<<<<<< HEAD
 .staff-status-cleaning {
+=======
+.staff-status-cleaning,
+.staff-status-in_progress {
+>>>>>>> origin/merge
   background: #F5EDDA;
   color: #8A682B;
 }
@@ -191,6 +202,61 @@
   color: #A34E48;
 }
 
+<<<<<<< HEAD
+=======
+.staff-notice--info {
+  margin-bottom: 20px;
+  border-left: 4px solid #2B6B7A;
+  background: #F8FAFC;
+}
+
+.staff-notice--info h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: #1C2A33;
+}
+
+.staff-notice--info p {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+}
+
+.staff-action-group {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.staff-action-btn {
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #CBD5E1;
+  background: #FFFFFF;
+  color: #1C2A33;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.staff-action-btn:hover:not(:disabled) {
+  border-color: #2B6B7A;
+  color: #2B6B7A;
+}
+
+.staff-action-btn--primary {
+  background: #2B6B7A;
+  border-color: #2B6B7A;
+  color: #FFFFFF;
+}
+
+.staff-action-btn--primary:hover:not(:disabled) {
+  background: #225663;
+  color: #FFFFFF;
+}
+
+>>>>>>> origin/merge
 /* ===== STAFF DASHBOARD ===== */
 
 .staff-dashboard {

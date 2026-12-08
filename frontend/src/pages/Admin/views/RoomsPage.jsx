@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
 import { count, money, optionsOf, percent } from '../common/utils.js';
-import apiClient from '../../../lib/api.js';
+import apiClient, { extractApiErrorMessage } from '../../../lib/api.js';
 
 const ROOM_STATUS = {
   available: { label: 'Trống', tone: 'success' },
@@ -29,7 +29,10 @@ const mapRoom = room => {
 
   let status = null;
 
-  if (maintenanceStatus && maintenanceStatus !== 'OK') {
+  if (
+    (maintenanceStatus && maintenanceStatus !== 'OK') ||
+    housekeepingStatus === 'OUT_OF_SERVICE'
+  ) {
     status = 'out';
   } else if (
     housekeepingStatus === 'CLEANING' ||
@@ -185,7 +188,7 @@ export default function RoomsPage() {
     } catch (err) {
       console.error('Lỗi tải danh sách phòng:', err);
       setError(
-        err.response?.data?.detail ||
+        extractApiErrorMessage(err.response?.data) ||
         err.message ||
         'Không thể tải danh sách phòng.'
       );

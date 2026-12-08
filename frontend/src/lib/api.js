@@ -1,13 +1,45 @@
 import axios from 'axios';
 
+const rawBaseUrl =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE_URL ||
+  'http://localhost:8000';
+const normalizedBaseUrl = rawBaseUrl.replace(/\/api\/?$/, '').replace(/\/+$/, '');
+
 const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000',
+  baseURL: normalizedBaseUrl,
   headers: {
     'Content-Type': 'application/json',
   },
 });
 
-// Tự động gắn token nếu có (dùng cho các tuần sau)
+export function extractApiErrorMessage(data) {
+  if (!data) return '';
+  if (typeof data === 'string') return data;
+
+  const detail = data.detail;
+  if (typeof detail === 'string') return detail;
+  if (Array.isArray(detail)) {
+    const messages = detail
+      .map((item) => {
+        if (typeof item === 'string') return item;
+        if (item && typeof item === 'object') {
+          return item.msg || item.message || '';
+        }
+        return '';
+      })
+      .filter(Boolean);
+    if (messages.length > 0) return messages.join('; ');
+  }
+  if (detail && typeof detail === 'object') {
+    return detail.message || detail.code || '';
+  }
+
+  if (typeof data.message === 'string') return data.message;
+  return '';
+}
+
+// Tự động gắn token nếu có
 apiClient.interceptors.request.use(
   (config) => {
     const token = localStorage.getItem('token');
@@ -31,7 +63,11 @@ apiClient.interceptors.response.use(
     }
 
     const { status, data } = error.response;
-    const serverMessage = data?.detail || data?.message;
+    const errorCode =
+      data?.detail && typeof data.detail === 'object' && !Array.isArray(data.detail)
+        ? data.detail.code
+        : undefined;
+    const serverMessage = extractApiErrorMessage(data);
 
     if (status === 401) {
       localStorage.removeItem('token');
@@ -39,6 +75,7 @@ apiClient.interceptors.response.use(
       return Promise.reject({
         type: 'AUTH_ERROR',
         status,
+        code: errorCode,
         message: serverMessage || 'Phiên đăng nhập hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.',
       });
     }
@@ -46,6 +83,7 @@ apiClient.interceptors.response.use(
       return Promise.reject({
         type: 'FORBIDDEN_ERROR',
         status,
+        code: errorCode,
         message: serverMessage || 'Bạn không có quyền truy cập dữ liệu này.',
       });
     }
@@ -54,6 +92,7 @@ apiClient.interceptors.response.use(
       return Promise.reject({
         type: 'CONFLICT_ERROR',
         status,
+        code: errorCode,
         message: serverMessage || 'Phòng đã hết hoặc bị trùng lịch trong khoảng thời gian đã chọn.',
       });
     }
@@ -61,6 +100,7 @@ apiClient.interceptors.response.use(
     return Promise.reject({
       type: 'API_ERROR',
       status,
+      code: errorCode,
       message: serverMessage || 'Đã xảy ra lỗi trong quá trình xử lý yêu cầu.',
     });
   }
@@ -74,19 +114,35 @@ export const authApi = {
   getMe: () => apiClient.get('/api/auth/me'),
 };
 
-// Các hàm gọi API cơ bản
-
+// 2. API Phòng & Tìm phòng trống
 export const roomApi = {
   getAll: (params) => apiClient.get('/api/rooms', { params }),
-  getById: (id) => apiClient.get(`/api/rooms/${id}`),
-  searchAvailable: (params) => apiClient.get('/api/rooms/available', { params }),
+  searchAvailable: (params) => apiClient.get('/api/availability', { params }),
 };
 
+// 3. API Đặt phòng & Check-in
 export const reservationApi = {
   create: (payload) => apiClient.post('/api/reservations', payload),
-  getMyReservations: () => apiClient.get('/api/reservations/my'),
+  getMyReservations: () => apiClient.get('/api/reservations/mine'),
   getById: (id) => apiClient.get(`/api/reservations/${id}`),
-  cancel: (id, reason) => apiClient.post(`/api/reservations/${id}/cancel`, { reason }),
+  cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
+  checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
+};
+
+// 4. API Lưu trú, Folio, Hóa đơn & Thanh toán (Tuần 3)
+export const stayApi = {
+  getById: (stayId) => apiClient.get(`/api/stays/${stayId}`),
+  checkOut: (stayId) => apiClient.post(`/api/stays/${stayId}/check-out`),
+};
+
+export const folioApi = {
+  getById: (folioId) => apiClient.get(`/api/folios/${folioId}`),
+  issueInvoice: (folioId) => apiClient.post(`/api/folios/${folioId}/invoices`),
+};
+
+export const invoiceApi = {
+  getById: (invoiceId) => apiClient.get(`/api/invoices/${invoiceId}`),
+  recordPayment: (invoiceId, payload) => apiClient.post(`/api/invoices/${invoiceId}/payments`, payload),
 };
 
 export const receptionApi = {

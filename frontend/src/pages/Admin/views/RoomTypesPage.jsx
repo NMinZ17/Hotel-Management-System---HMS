@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
 import { money } from '../common/utils.js';
-import apiClient from '../../../lib/api.js';
+import apiClient, { extractApiErrorMessage } from '../../../lib/api.js';
 
 const TYPE_STATUS = {
   unknown: { label: 'Chưa xác định', tone: 'neutral' },
@@ -147,7 +147,7 @@ export default function RoomTypesPage() {
       console.error('Lỗi tải danh sách loại phòng:', err);
 
       setError(
-        err.response?.data?.detail ||
+        extractApiErrorMessage(err.response?.data) ||
         err.message ||
         'Không thể tải danh sách loại phòng từ API.'
       );
