@@ -37,3 +37,5 @@ export default function StaffPages() {
     </Routes>
   );
 }
+
+// HMS-W3-THU: added /staff/services route

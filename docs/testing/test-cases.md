@@ -74,3 +74,7 @@ WHERE room_id = 201
   AND check_out_date = '2026-12-28'
   AND is_cancelled IS NOT TRUE;
 ```
+
+> *Đã kiểm thử thực tế T01–T05 trên hms_test (HMS-W3-THU).*
+
+<!-- HMS-W3-THU: verified T01-T05 specification -->

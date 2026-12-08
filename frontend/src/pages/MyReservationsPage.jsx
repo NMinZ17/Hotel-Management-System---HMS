@@ -2,26 +2,6 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { reservationApi } from '../lib/api';
 
-const summarizeRooms = (item) => {
-  const rooms = Array.isArray(item?.rooms) ? item.rooms : [];
-  const activeRooms = rooms.filter((r) => !r.is_cancelled);
-  const displayRooms = activeRooms.length > 0 ? activeRooms : rooms;
-
-  const roomLabels = displayRooms
-    .map((r) => r.room_number || (r.room_id != null ? `#${r.room_id}` : ''))
-    .filter(Boolean);
-
-  const checkIns = displayRooms.map((r) => r.check_in_date).filter(Boolean).sort();
-  const checkOuts = displayRooms.map((r) => r.check_out_date).filter(Boolean).sort();
-
-  return {
-    rooms,
-    roomText: roomLabels.length > 0 ? roomLabels.join(', ') : '—',
-    checkIn: checkIns[0] || '—',
-    checkOut: checkOuts[checkOuts.length - 1] || '—',
-  };
-};
-
 export default function MyReservationsPage() {
   const [reservations, setReservations] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -34,6 +14,7 @@ export default function MyReservationsPage() {
 
   // Hộp thoại xác nhận hủy đơn (ConfirmDialog theo Mục 8 UI Conventions)
   const [cancelingTarget, setCancelingTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
   const [submittingCancel, setSubmittingCancel] = useState(false);
 
   const isAuthenticated = Boolean(localStorage.getItem('token'));
@@ -85,31 +66,34 @@ export default function MyReservationsPage() {
     e.preventDefault();
     if (submittingCancel || !cancelingTarget) return;
 
-    const targetId = cancelingTarget.reservation_id;
     setSubmittingCancel(true);
     setActionNotice({ type: '', text: '' });
 
     try {
-      const res = await reservationApi.cancel(targetId);
+      const res = await reservationApi.cancel(cancelingTarget.id, cancelReason.trim());
       const updatedOrder = res.data;
 
       setReservations((prev) =>
         prev.map((item) =>
-          item.reservation_id === targetId
-            ? updatedOrder || { ...item, status: 'CANCELLED' }
+          item.id === cancelingTarget.id
+            ? { ...item, status: updatedOrder?.status || 'cancelled' }
             : item
         )
       );
 
-      if (selectedDetail?.reservation_id === targetId) {
-        setSelectedDetail(updatedOrder || { ...selectedDetail, status: 'CANCELLED' });
+      if (selectedDetail?.id === cancelingTarget.id) {
+        setSelectedDetail((prev) => ({
+          ...prev,
+          status: updatedOrder?.status || 'cancelled',
+        }));
       }
 
       setActionNotice({
         type: 'success',
-        text: `Đã hủy đơn đặt phòng #${targetId} thành công.`,
+        text: `Đã hủy đơn đặt phòng #${cancelingTarget.id} thành công.`,
       });
       setCancelingTarget(null);
+      setCancelReason('');
     } catch (err) {
       setActionNotice({
         type: 'error',
@@ -120,7 +104,11 @@ export default function MyReservationsPage() {
     }
   };
 
-  const canCancelStatus = (status) => String(status || '').toUpperCase() === 'CONFIRMED';
+  const canCancelStatus = (status) => {
+    if (!status) return true;
+    const normalized = String(status).toLowerCase();
+    return !['cancelled', 'checked_out', 'completed'].includes(normalized);
+  };
 
   if (!isAuthenticated) {
     return (
@@ -193,70 +181,65 @@ export default function MyReservationsPage() {
                 <th style={{ padding: 10 }}>Phòng</th>
                 <th style={{ padding: 10 }}>Nhận phòng</th>
                 <th style={{ padding: 10 }}>Trả phòng</th>
-                <th style={{ padding: 10 }}>Tổng tiền</th>
                 <th style={{ padding: 10 }}>Trạng thái</th>
                 <th style={{ padding: 10 }}>Thao tác</th>
               </tr>
             </thead>
             <tbody>
-              {reservations.map((item) => {
-                const summary = summarizeRooms(item);
-                const isCancelled = String(item.status).toUpperCase() === 'CANCELLED';
-                return (
-                  <tr key={item.reservation_id} style={{ borderBottom: '1px solid #dee2e6' }}>
-                    <td style={{ padding: 10 }}><strong>#{item.reservation_id}</strong></td>
-                    <td style={{ padding: 10 }}>{summary.roomText}</td>
-                    <td style={{ padding: 10 }}>{summary.checkIn}</td>
-                    <td style={{ padding: 10 }}>{summary.checkOut}</td>
-                    <td style={{ padding: 10 }}>
-                      {item.total_price != null
-                        ? `${Number(item.total_price).toLocaleString('vi-VN')} VNĐ`
-                        : '—'}
-                    </td>
-                    <td style={{ padding: 10 }}>
-                      <span
-                        style={{
-                          padding: '4px 8px',
-                          borderRadius: 4,
-                          fontSize: 13,
-                          fontWeight: 600,
-                          backgroundColor: isCancelled ? '#ffebee' : '#e3f2fd',
-                          color: isCancelled ? '#c62828' : '#1565c0',
-                        }}
-                      >
-                        {item.status}
-                      </span>
-                    </td>
-                    <td style={{ padding: 10, display: 'flex', gap: 8 }}>
+              {reservations.map((item) => (
+                <tr key={item.id} style={{ borderBottom: '1px solid #dee2e6' }}>
+                  <td style={{ padding: 10 }}><strong>#{item.id}</strong></td>
+                  <td style={{ padding: 10 }}>{item.room_number || item.room?.room_number || item.room_id}</td>
+                  <td style={{ padding: 10 }}>{item.check_in}</td>
+                  <td style={{ padding: 10 }}>{item.check_out}</td>
+                  <td style={{ padding: 10 }}>
+                    <span
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: 4,
+                        fontSize: 13,
+                        fontWeight: 600,
+                        backgroundColor:
+                          String(item.status).toLowerCase() === 'cancelled' ? '#ffebee' : '#e3f2fd',
+                        color:
+                          String(item.status).toLowerCase() === 'cancelled' ? '#c62828' : '#1565c0',
+                      }}
+                    >
+                      {item.status}
+                    </span>
+                  </td>
+                  <td style={{ padding: 10, display: 'flex', gap: 8 }}>
+                    <button
+                      type="button"
+                      disabled={loadingDetailId === item.id}
+                      onClick={() => handleViewDetail(item.id)}
+                      style={{ padding: '6px 10px', cursor: 'pointer' }}
+                    >
+                      {loadingDetailId === item.id ? 'Đang mở...' : 'Xem chi tiết'}
+                    </button>
+
+                    {canCancelStatus(item.status) && (
                       <button
                         type="button"
-                        disabled={loadingDetailId === item.reservation_id}
-                        onClick={() => handleViewDetail(item.reservation_id)}
-                        style={{ padding: '6px 10px', cursor: 'pointer' }}
+                        onClick={() => {
+                          setCancelingTarget(item);
+                          setCancelReason('');
+                        }}
+                        style={{
+                          padding: '6px 10px',
+                          backgroundColor: '#d32f2f',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                        }}
                       >
-                        {loadingDetailId === item.reservation_id ? 'Đang mở...' : 'Xem chi tiết'}
+                        Hủy đơn
                       </button>
-
-                      {canCancelStatus(item.status) && (
-                        <button
-                          type="button"
-                          onClick={() => setCancelingTarget(item)}
-                          style={{
-                            padding: '6px 10px',
-                            backgroundColor: '#d32f2f',
-                            color: '#fff',
-                            border: 'none',
-                            borderRadius: 4,
-                            cursor: 'pointer',
-                          }}
-                        >
-                          Hủy đơn
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                );
-              })}
+                    )}
+                  </td>
+                </tr>
+              ))}
             </tbody>
           </table>
         </div>
@@ -274,12 +257,23 @@ export default function MyReservationsPage() {
           }}
         >
           <h3 style={{ marginTop: 0, color: '#c62828' }}>
-            Xác nhận hủy đơn đặt phòng #{cancelingTarget.reservation_id}
+            Xác nhận hủy đơn đặt phòng #{cancelingTarget.id}
           </h3>
-          <p style={{ marginTop: 0 }}>
-            Bạn có chắc chắn muốn hủy đơn đặt phòng này? Thao tác này không thể hoàn tác.
-          </p>
           <form onSubmit={handleConfirmCancel}>
+            <div style={{ marginBottom: 12 }}>
+              <label htmlFor="cancel_reason" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
+                Lý do hủy phòng (tùy chọn)
+              </label>
+              <input
+                id="cancel_reason"
+                type="text"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                disabled={submittingCancel}
+                placeholder="Nhập lý do hủy đặt phòng..."
+                style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
+              />
+            </div>
             <div style={{ display: 'flex', gap: 10 }}>
               <button
                 type="submit"
@@ -313,42 +307,27 @@ export default function MyReservationsPage() {
       {selectedDetail && (
         <div style={{ padding: 20, border: '1px solid #ccc', borderRadius: 8, backgroundColor: '#fafafa' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ marginTop: 0 }}>Chi tiết đơn đặt phòng #{selectedDetail.reservation_id}</h2>
+            <h2 style={{ marginTop: 0 }}>Chi tiết đơn đặt phòng #{selectedDetail.id}</h2>
             <button type="button" onClick={() => setSelectedDetail(null)} style={{ padding: '4px 10px' }}>
               Đóng
             </button>
           </div>
+          <p><strong>Phòng:</strong> {selectedDetail.room_number || selectedDetail.room?.room_number || selectedDetail.room_id}</p>
+          <p><strong>Nhận phòng:</strong> {selectedDetail.check_in}</p>
+          <p><strong>Trả phòng:</strong> {selectedDetail.check_out}</p>
+          <p><strong>Số lượng khách:</strong> {selectedDetail.guests_count || 1}</p>
+          {Array.isArray(selectedDetail.guest_names) && selectedDetail.guest_names.length > 0 && (
+            <p><strong>Danh sách khách:</strong> {selectedDetail.guest_names.join(', ')}</p>
+          )}
+          {selectedDetail.promo_code && (
+            <p><strong>Mã giảm giá áp dụng:</strong> {selectedDetail.promo_code}</p>
+          )}
+          {selectedDetail.total_amount !== undefined && (
+            <p><strong>Tổng thanh toán:</strong> {Number(selectedDetail.total_amount).toLocaleString('vi-VN')} VNĐ</p>
+          )}
           <p><strong>Trạng thái hiện tại:</strong> {selectedDetail.status}</p>
-          {Array.isArray(selectedDetail.rooms) && selectedDetail.rooms.length > 0 && (
-            <div style={{ marginBottom: 12 }}>
-              <strong>Danh sách phòng:</strong>
-              <ul style={{ margin: '6px 0 0 18px' }}>
-                {selectedDetail.rooms.map((r) => (
-                  <li key={r.reservation_room_id}>
-                    Phòng {r.room_number || `#${r.room_id}`} ({r.room_type?.name || '—'}) —{' '}
-                    {r.check_in_date} → {r.check_out_date} ({r.nights} đêm, {r.adults} người lớn
-                    {r.children > 0 ? `, ${r.children} trẻ em` : ''}) —{' '}
-                    {Number(r.line_total).toLocaleString('vi-VN')} VNĐ
-                    {r.is_cancelled ? ' [Đã hủy]' : ''}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          {selectedDetail.subtotal !== undefined && (
-            <p><strong>Tạm tính:</strong> {Number(selectedDetail.subtotal).toLocaleString('vi-VN')} VNĐ</p>
-          )}
-          {selectedDetail.discount_code && (
-            <p>
-              <strong>Mã giảm giá ({selectedDetail.discount_code}):</strong> -
-              {Number(selectedDetail.discount_amount || 0).toLocaleString('vi-VN')} VNĐ
-            </p>
-          )}
-          {selectedDetail.total_price !== undefined && (
-            <p><strong>Tổng thanh toán:</strong> {Number(selectedDetail.total_price).toLocaleString('vi-VN')} VNĐ</p>
-          )}
-          {selectedDetail.note && (
-            <p><strong>Ghi chú:</strong> {selectedDetail.note}</p>
+          {selectedDetail.special_requests && (
+            <p><strong>Ghi chú:</strong> {selectedDetail.special_requests}</p>
           )}
         </div>
       )}

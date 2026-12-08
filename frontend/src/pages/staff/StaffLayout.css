@@ -1,121 +1,310 @@
-
-/* ===== STAFF LAYOUT ===== */
+/* ===== STAFF LAYOUT (ĐỒNG BỘ PHONG CÁCH & CHUYỂN ĐỘNG VỚI ADMIN) ===== */
 
 .staff-layout {
-  display: flex;
+  --brand-dark: #1c2b36;
+  --brand: #2b6a7a;
+  --brand-light: #4f93a3;
+  --brand-soft: #a8cdd6;
+  --surface: #f3f4ef;
+  --border: #e3e7e4;
+  --text-main: #1d2a33;
+  --text-muted: #6b7a85;
+
+  --sidebar-collapsed: 76px;
+  --sidebar-expanded: 250px;
+  --rail-padding: 10px;
+  --ease: cubic-bezier(0.22, 1, 0.36, 1);
+
   min-height: 100vh;
-  background: #F3F4F0;
-  color: #1A202C;
-  font-family: Arial, sans-serif;
+  min-height: 100dvh;
+  background: var(--surface);
+  color: var(--text-main);
+  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+}
+
+.staff-layout,
+.staff-layout * {
+  box-sizing: border-box;
 }
 
 /* ===== SIDEBAR ===== */
 
 .staff-sidebar {
-  width: 245px;
-  flex-shrink: 0;
-  background: #1C2A33;
-  color: #FFFFFF;
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 40;
+
+  width: var(--sidebar-collapsed);
+  padding: 20px var(--rail-padding);
+  background: var(--brand-dark);
+  color: #ffffff;
+
   display: flex;
   flex-direction: column;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+
+  transition:
+    width 0.38s var(--ease),
+    box-shadow 0.38s ease;
+}
+
+.staff-sidebar::-webkit-scrollbar {
+  display: none;
+}
+
+.staff-sidebar.expanded {
+  width: var(--sidebar-expanded);
 }
 
 .staff-brand {
-  padding: 26px 22px;
+  height: 76px;
+  min-height: 76px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  margin-bottom: 12px;
 }
 
 .staff-brand strong {
-  font-size: 27px;
-  letter-spacing: 2px;
-  color: #FFFFFF;
+  font-size: 19px;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+  line-height: 1.2;
+  color: #ffffff;
+  white-space: nowrap;
+}
+
+.staff-sidebar.expanded .staff-brand {
+  align-items: flex-start;
+  padding-left: 12px;
+}
+
+.staff-sidebar.expanded .staff-brand strong {
+  font-size: 24px;
+  letter-spacing: 1.5px;
 }
 
 .staff-brand span {
-  font-size: 10px;
-  color: #A3C9B8;
-  margin-top: 5px;
+  margin-top: 4px;
+  font-size: 9px;
   letter-spacing: 1px;
+  color: #86b7bf;
+  white-space: nowrap;
+  opacity: 0;
+  max-height: 0;
+  transition: opacity 0.25s ease, max-height 0.3s ease;
 }
 
-/* ===== MENU ===== */
+.staff-sidebar.expanded .staff-brand span {
+  opacity: 1;
+  max-height: 14px;
+}
+
+/* ===== TOGGLE & MENU ===== */
+
+.staff-menu-toggle,
+.staff-nav-link {
+  --item-pad: calc((var(--sidebar-collapsed) - 2 * var(--rail-padding) - 22px) / 2);
+
+  width: 100%;
+  height: 45px;
+  min-height: 45px;
+  flex-shrink: 0;
+  padding: 0 var(--item-pad);
+
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #cfd9df;
+  text-decoration: none;
+
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 14px;
+  font-size: 13px;
+
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  position: relative;
+  z-index: 1;
+
+  transition:
+    background 0.28s var(--ease),
+    color 0.22s ease,
+    transform 0.22s var(--ease),
+    box-shadow 0.28s ease;
+}
+
+.staff-menu-toggle {
+  background: #243643;
+  color: #ffffff;
+}
+
+.staff-menu-toggle:hover {
+  background: #2c4252;
+}
 
 .staff-menu-title {
-  padding: 25px 20px 12px;
-  color: #A3B5B5;
-  font-size: 11px;
-  font-weight: bold;
-  letter-spacing: 1px;
+  height: 45px;
+  min-height: 45px;
+  padding: 20px 8px 10px;
+  color: #8fb3ba;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+.staff-sidebar.expanded .staff-menu-title {
+  opacity: 1;
 }
 
 .staff-nav {
-  display: grid;
-  gap: 5px;
-  padding: 0 12px;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
 }
 
-.staff-nav-link {
-  padding: 13px 12px;
-  border-radius: 8px;
-  color: #D5E0DE;
-  text-decoration: none;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  font-size: 14px;
-  transition: background 0.2s ease, color 0.2s ease;
+.staff-nav-glide {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-radius: 10px;
+  background: rgba(168, 205, 214, 0.14);
+  pointer-events: none;
+  z-index: 0;
+  transition:
+    transform 0.28s var(--ease),
+    opacity 0.2s ease,
+    height 0.2s ease;
 }
 
 .staff-nav-link:hover {
-  background: rgba(163, 201, 184, 0.13);
-  color: #FFFFFF;
+  color: #ffffff;
+}
+
+.staff-sidebar.expanded .staff-nav-link:hover {
+  transform: translateX(3px);
 }
 
 .staff-nav-link.active {
-  background: #2B6B7A;
-  color: #FFFFFF;
-  font-weight: bold;
-  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.12);
+  background: var(--brand);
+  color: #ffffff;
+  font-weight: 600;
+  box-shadow: 0 6px 16px rgba(43, 106, 122, 0.32);
+}
+
+.staff-sidebar.expanded .staff-nav-link.active:hover {
+  transform: none;
 }
 
 .staff-nav-icon {
-  width: 22px;
-  text-align: center;
-  font-size: 18px;
+  flex: 0 0 22px;
+  min-width: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 17px;
+  transition: transform 0.25s var(--ease);
+}
+
+.staff-nav-link:hover .staff-nav-icon {
+  transform: scale(1.08);
+}
+
+.staff-nav-label {
+  min-width: 0;
+  font-size: 12.5px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transform: translateX(-8px);
+  transition: opacity 0.25s ease, transform 0.3s ease;
+}
+
+.staff-sidebar.expanded .staff-nav-label {
+  opacity: 1;
+  transform: translateX(0);
 }
 
 /* ===== SIDEBAR FOOTER ===== */
 
 .staff-sidebar-footer {
   margin-top: auto;
-  padding: 20px;
-  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  padding-top: 16px;
+}
+
+.staff-hotel-short {
+  min-height: 36px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--brand-soft);
+}
+
+.staff-hotel-card {
+  padding: 12px 14px;
+  border-radius: 8px;
+  background: #243643;
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  color: #D5E0DE;
+  gap: 3px;
+  white-space: nowrap;
+  overflow: hidden;
 }
 
-.staff-sidebar-footer small {
-  color: #A3B5B5;
+.staff-hotel-card span {
+  font-size: 12px;
+  font-weight: 700;
+  color: #ffffff;
 }
 
-/* ===== MAIN CONTENT ===== */
+.staff-hotel-card small {
+  font-size: 10.5px;
+  color: var(--brand-soft);
+}
+
+/* ===== MAIN & TOPBAR ===== */
 
 .staff-main {
-  flex: 1;
+  margin-left: var(--sidebar-collapsed);
   min-width: 0;
+  min-height: 100vh;
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  transition: margin-left 0.38s var(--ease);
 }
 
-/* ===== TOPBAR ===== */
+.staff-layout.sidebar-open .staff-main {
+  margin-left: var(--sidebar-expanded);
+}
 
 .staff-topbar {
-  min-height: 76px;
-  background: #FFFFFF;
-  border-bottom: 1px solid #E2E8F0;
-  padding: 12px 28px;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  height: 70px;
+  min-height: 70px;
+  padding: 0 30px;
+  background: #ffffff;
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -125,19 +314,18 @@
 .staff-topbar > div:first-child {
   display: flex;
   flex-direction: column;
-  gap: 5px;
+  gap: 3px;
 }
 
 .staff-topbar strong {
-  color: #1C2A33;
+  font-size: 16px;
+  color: var(--brand-dark);
 }
 
 .staff-topbar span {
-  font-size: 12px;
-  color: #718096;
+  font-size: 11px;
+  color: var(--text-muted);
 }
-
-/* ===== ACCOUNT ===== */
 
 .staff-account {
   display: flex;
@@ -148,177 +336,135 @@
 .staff-account > div:nth-child(2) {
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 2px;
 }
 
 .staff-account strong {
-  color: #1C2A33;
-  font-size: 13px;
+  color: var(--text-main);
+  font-size: 12px;
 }
 
 .staff-account small {
-  color: #718096;
+  color: var(--text-muted);
+  font-size: 10px;
 }
 
 .staff-avatar {
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #E3EEF0;
-  color: #2B6B7A;
+  background: #e0eced;
+  color: var(--brand);
   display: grid;
   place-items: center;
-  font-weight: bold;
+  font-weight: 700;
+  font-size: 13px;
 }
 
-/* ===== LOGOUT ===== */
-
 .staff-logout {
-  border: 1px solid #D5E0E3;
-  background: #FFFFFF;
-  color: #40545B;
-  padding: 9px 12px;
-  border-radius: 7px;
+  border: 1px solid var(--border);
+  background: #ffffff;
+  color: var(--brand-dark);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
   cursor: pointer;
-  transition: 0.2s ease;
+  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
 .staff-logout:hover {
-  background: #F3F4F0;
-  border-color: #2B6B7A;
-  color: #2B6B7A;
+  background: #eef4f5;
+  border-color: var(--brand-soft);
+  color: var(--brand);
 }
 
-/* ===== PAGE CONTENT ===== */
-
 .staff-content {
-  padding: 28px;
+  flex: 1;
+  min-width: 0;
+  padding: 28px 30px 36px;
 }
 
 /* ===== RESPONSIVE ===== */
 
-@media (max-width: 800px) {
-  
-.staff-layout {
-  display: flex;
-  min-height: 100vh;
-  background: #F3F4F0;
-  color: #1A202C;
-  font-family: Arial, sans-serif;
-}
-
-/* Sidebar cố định bên trái */
-.staff-sidebar {
-  position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
-  width: 245px;
-  height: 100vh;
-  overflow-y: auto;
-  flex-shrink: 0;
-  background: #1C2A33;
-  color: #FFFFFF;
-  display: flex;
-  flex-direction: column;
-  z-index: 1000;
-}
-
-/* Khu vực bên phải sidebar */
-.staff-main {
-  flex: 1;
-  min-width: 0;
-  margin-left: 245px;
-  min-height: 100vh;
-}
-
-
-  .staff-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .staff-sidebar-footer {
-    display: none;
-  }
-
-  
-/* Topbar cố định phía trên */
-.staff-topbar {
-  position: fixed;
-  top: 0;
-  right: 0;
-  left: 245px;
-  height: 76px;
-  box-sizing: border-box;
-  background: #FFFFFF;
-  border-bottom: 1px solid #E2E8F0;
-  padding: 12px 28px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 20px;
-  z-index: 999;
-}
-
-/* Nội dung cuộn bên dưới topbar */
-.staff-content {
-  padding: 28px;
-  padding-top: 104px;
-  min-height: 100vh;
-  box-sizing: border-box;
-}
-}
-
-
-@media (max-width: 800px) {
+@media (max-width: 900px) {
   .staff-layout {
-    flex-direction: column;
-  }
-
-  .staff-sidebar {
-    position: relative;
-    width: 100%;
-    height: auto;
-    min-height: auto;
-    overflow: visible;
-  }
-
-  .staff-nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
-  .staff-sidebar-footer {
-    display: none;
-  }
-
-  .staff-main {
-    margin-left: 0;
+    --sidebar-expanded: 220px;
   }
 
   .staff-topbar {
-    position: relative;
-    left: auto;
-    right: auto;
-    top: auto;
-    height: auto;
-    min-height: 76px;
-    flex-wrap: wrap;
-    padding: 16px;
+    padding: 0 20px;
+  }
+
+  .staff-content {
+    padding: 22px;
+  }
+}
+
+@media (max-width: 600px) {
+  .staff-layout {
+    --sidebar-collapsed: 60px;
+    --sidebar-expanded: 200px;
+    --rail-padding: 7px;
+  }
+
+  .staff-topbar {
+    padding: 0 14px;
   }
 
   .staff-content {
     padding: 16px;
-    min-height: auto;
   }
 }
 
-@media (max-width: 480px) {
-  .staff-nav {
-    grid-template-columns: 1fr;
-  }
-
-  .staff-account {
-    flex-wrap: wrap;
+@media (prefers-reduced-motion: reduce) {
+  .staff-sidebar,
+  .staff-main,
+  .staff-nav-link,
+  .staff-nav-label,
+  .staff-nav-glide,
+  .staff-brand span,
+  .staff-menu-title {
+    transition: none !important;
   }
 }
+/* ===== CHỈ MỞ RỘNG TRÀN MÀN HÌNH KHI ĐANG Ở TRANG ADMIN / STAFF ===== */
 
+#root:has(.admin-layout),
+#root:has(.staff-layout) {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border-inline: 0 !important;
+  text-align: left !important;
+}
+
+.admin-layout,
+.staff-layout {
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+.admin-main,
+.staff-main {
+  width: calc(100% - var(--sidebar-collapsed)) !important;
+  max-width: none !important;
+}
+
+.admin-layout.sidebar-open .admin-main,
+.staff-layout.sidebar-open .staff-main {
+  width: calc(100% - var(--sidebar-expanded)) !important;
+}
+
+.admin-topbar,
+.staff-topbar,
+.admin-content,
+.staff-content,
+.admin-dashboard,
+.staff-dashboard {
+  width: 100% !important;
+  max-width: 100% !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}

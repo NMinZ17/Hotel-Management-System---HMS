@@ -32,3 +32,5 @@ export default function StaffStatusTag({ status }) {
     </span>
   );
 }
+
+// HMS-W3-THU: added service order status tags

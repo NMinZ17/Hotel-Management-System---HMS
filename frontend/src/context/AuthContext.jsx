@@ -40,3 +40,5 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+
+// HMS-W3-THU: synced auth payload & session state

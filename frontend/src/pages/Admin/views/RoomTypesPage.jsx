@@ -1,4 +1,4 @@
-﻿
+
 import { useEffect, useState } from 'react';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
@@ -193,3 +193,5 @@ export default function RoomTypesPage() {
   );
 }
 
+
+// HMS-W3-THU: synced admin room types view

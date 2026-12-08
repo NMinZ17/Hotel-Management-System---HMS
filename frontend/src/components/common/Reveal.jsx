@@ -1,5 +1,5 @@
-
 import { useEffect, useRef, useState } from 'react';
+import './Reveal.css';
 
 export default function Reveal({ children, delay = 0 }) {
   const ref = useRef(null);
@@ -16,7 +16,7 @@ export default function Reveal({ children, delay = 0 }) {
           observer.unobserve(element);
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.1 }
     );
 
     observer.observe(element);

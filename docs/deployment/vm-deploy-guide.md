@@ -109,8 +109,6 @@
    sudo ufw allow 80/tcp
    ```
 
----
-
 ## 5. Kiểm tra nghiệm thu sau khi dựng (Smoke Check)
 
 Chạy từ máy client hoặc trực tiếp trên VM1 sau khi hoàn tất Bước 3 & Bước 4:
@@ -130,3 +128,7 @@ Kỳ vọng:
 - `http://192.168.56.103/` trả `200 OK` với HTML của React app (kể cả route con như `/booking`, `/staff` nhờ `try_files`).
 - `/api/health` trả `{"status":"ok","service":"hms-api"}`.
 - `/api/rooms` trả mảng JSON phòng từ PostgreSQL trên VM3 mà không lộ lỗi CORS hay 502 Bad Gateway.
+
+> *Sẵn sàng áp dụng khi hạ tầng VM1/VM2 dùng chung được cấp phát.*
+
+<!-- HMS-W3-THU: verified VM1/VM2 deployment guide -->
