@@ -15,14 +15,11 @@ export default function BookingPage() {
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [searchError, setSearchError] = useState('');
 
-  // State đặt phòng
-  const [selectedRoom, setSelectedRoom] = useState(null);
-  const [bookingForm, setBookingForm] = useState({
-    guests_count: 1,
-    guest_names: '',
-    promo_code: '',
-    special_requests: '',
-  });
+  // State đặt phòng 
+  const [bookingLines, setBookingLines] = useState([]); // Danh sách các phòng đã chọn
+  const [companionGuestIds, setCompanionGuestIds] = useState('');
+  const [discountCode, setDiscountCode] = useState('');
+  const [note, setNote] = useState('');
 
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
@@ -49,7 +46,7 @@ export default function BookingPage() {
     setSearchError('');
     setBookingError('');
     setConfirmationData(null);
-    setSelectedRoom(null);
+    setBookingLines([]);
 
     const dateErr = validateDates(searchParams.check_in, searchParams.check_out);
     if (dateErr) {
@@ -79,58 +76,116 @@ export default function BookingPage() {
     }
   };
 
-  const handleSelectRoom = (room) => {
-    setSelectedRoom(room);
+  const handleAddRoomLine = (item) => {
     setBookingError('');
     setConfirmationData(null);
-    setBookingForm({
-      guests_count: 1,
-      guest_names: '',
-      promo_code: '',
-      special_requests: '',
-    });
+
+    const typeId = item.room_type?.room_type_id;
+    // Đếm xem đã chọn bao nhiêu phòng loại này rồi để không vượt quá available_rooms
+    const pickedCount = bookingLines.filter((l) => l.room_type_id === typeId).length;
+    if (pickedCount >= item.available_rooms) {
+      setBookingError(`Loại phòng "${item.room_type?.name}" chỉ còn ${item.available_rooms} phòng trống.`);
+      return;
+    }
+
+    setBookingLines((prev) => [
+      ...prev,
+      {
+        key: `${typeId}-${Date.now()}-${Math.random()}`,
+        room_type_id: typeId,
+        room_type_name: item.room_type?.name || `Loại #${typeId}`,
+        max_guests: item.room_type?.max_guests ?? null,
+        check_in: searchParams.check_in,
+        check_out: searchParams.check_out,
+        nights: item.nights || diffDays(searchParams.check_in, searchParams.check_out),
+        nightly_price: Number(item.nightly_price ?? item.room_type?.base_price ?? 0),
+        adults: Math.max(1, Number(searchParams.guests) || 1),
+        children: 0,
+      },
+    ]);
+  };
+
+  const handleUpdateLine = (key, field, value) => {
+    setBookingLines((prev) =>
+      prev.map((line) => (line.key === key ? { ...line, [field]: Number(value) } : line))
+    );
+  };
+
+  const handleRemoveLine = (key) => {
+    setBookingLines((prev) => prev.filter((line) => line.key !== key));
   };
 
   const handleCreateBooking = async (e) => {
     e.preventDefault();
-    if (submittingBooking || !selectedRoom) return;
+    if (submittingBooking || bookingLines.length === 0) return;
 
     setBookingError('');
 
-    const dateErr = validateDates(searchParams.check_in, searchParams.check_out);
-    if (dateErr) {
-      setBookingError(dateErr);
-      return;
+    for (let i = 0; i < bookingLines.length; i += 1) {
+      const line = bookingLines[i];
+      const dateErr = validateDates(line.check_in, line.check_out);
+      if (dateErr) {
+        setBookingError(`Phòng #${i + 1} (${line.room_type_name}): ${dateErr}`);
+        return;
+      }
+
+      if (!Number.isInteger(line.adults) || line.adults < 1) {
+        setBookingError(`Phòng #${i + 1} (${line.room_type_name}): Số người lớn phải từ 1 trở lên.`);
+        return;
+      }
+      if (!Number.isInteger(line.children) || line.children < 0) {
+        setBookingError(`Phòng #${i + 1} (${line.room_type_name}): Số trẻ em không được âm.`);
+        return;
+      }
+      if (line.max_guests != null && line.adults + line.children > line.max_guests) {
+        setBookingError(`Phòng #${i + 1} (${line.room_type_name}): Loại phòng này chứa tối đa ${line.max_guests} khách.`);
+        return;
+      }
     }
 
-    if (Number(bookingForm.guests_count) < 1) {
-      setBookingError('Số lượng khách phải từ 1 người trở lên.');
-      return;
-    }
-
-    // Chuẩn bị payload hỗ trợ cả đặt 1 khách & nhiều khách/mã giảm giá theo hợp đồng
-    const additionalGuests = bookingForm.guest_names
-      .split('\n')
-      .map((name) => name.trim())
+    const rawCompanionTokens = companionGuestIds
+      .split(/[\s,;]+/)
+      .map((s) => s.trim())
       .filter(Boolean);
+    const companionIds = [];
+    for (const token of rawCompanionTokens) {
+      const parsed = Number(token);
+      if (!Number.isInteger(parsed) || parsed <= 0) {
+        setBookingError('Mã khách đi cùng (companion_guest_ids) phải là các số nguyên dương.');
+        return;
+      }
+      companionIds.push(parsed);
+    }
 
     const payload = {
-      room_id: selectedRoom.id,
-      check_in: searchParams.check_in,
-      check_out: searchParams.check_out,
-      guests_count: Number(bookingForm.guests_count),
-      guest_names: additionalGuests,
-      promo_code: bookingForm.promo_code.trim() || undefined,
-      special_requests: bookingForm.special_requests.trim() || undefined,
+      rooms: bookingLines.map((line) => ({
+        room_type_id: line.room_type_id,
+        check_in: line.check_in,
+        check_out: line.check_out,
+        adults: line.adults,
+        children: line.children,
+      })),
+      ...(companionIds.length > 0 ? { companion_guest_ids: companionIds } : {}),
+      ...(bookingForm.discount_code.trim() ? { discount_code: bookingForm.discount_code.trim() } : {}),
+      ...(note.trim() ? { note: bookingForm.note.trim() } : {}),
     };
 
     setSubmittingBooking(true);
     try {
       const res = await reservationApi.create(payload);
       setConfirmationData(res.data);
-      setSelectedRoom(null);
-      // Loại bỏ phòng vừa đặt khỏi danh sách hiện tại để tránh đặt trùng
-      setRooms((prev) => prev.filter((r) => r.id !== selectedRoom.id));
+      const bookedCounts = new Map();
+      bookingLines.forEach((line) => {
+        bookedCounts.set(line.room_type_id, (bookedCounts.get(line.room_type_id) || 0) + 1);
+      });
+      setAvailabilityItems((prev) =>
+        prev
+          .map((item) => {
+            const used = bookedCounts.get(item.room_type.room_type_id) || 0;
+            return used > 0 ? { ...item, available_rooms: item.available_rooms - used } : item;
+          })
+          .filter((item) => item.available_rooms > 0)
+      );
     } catch (err) {
       // Hiển thị rõ lỗi hết phòng (409), lỗi ngày sai (400/422) hoặc chưa đăng nhập (401)
       setBookingError(err.message || 'Đặt phòng thất bại. Vui lòng thử lại.');
@@ -290,39 +345,45 @@ export default function BookingPage() {
               </tr>
             </thead>
             <tbody>
-              {rooms.map((room) => (
-                <tr key={room.id} style={{ borderBottom: '1px solid #dee2e6' }}>
-                  <td style={{ padding: 10 }}><strong>{room.room_number || room.name || `#${room.id}`}</strong></td>
-                  <td style={{ padding: 10 }}>{room.room_type}</td>
-                  <td style={{ padding: 10 }}>{room.capacity ? `${room.capacity} khách` : '—'}</td>
-                  <td style={{ padding: 10 }}>
-                    {room.price_per_night !== undefined
-                      ? `${Number(room.price_per_night).toLocaleString('vi-VN')} VNĐ`
-                      : '—'}
-                  </td>
-                  <td style={{ padding: 10 }}>
-                    {/* Hiển thị nguyên trạng dữ liệu từ API theo Mục 7 UI Conventions */}
-                    <div>Vệ sinh: {room.housekeeping_status || '—'}</div>
-                    <div>Bảo trì: {room.maintenance_status || '—'}</div>
-                  </td>
-                  <td style={{ padding: 10 }}>
-                    <button
-                      type="button"
-                      onClick={() => handleSelectRoom(room)}
-                      style={{
-                        padding: '6px 12px',
-                        backgroundColor: selectedRoom?.id === room.id ? '#2e7d32' : '#1976d2',
-                        color: '#fff',
-                        border: 'none',
-                        borderRadius: 4,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {selectedRoom?.id === room.id ? 'Đang chọn' : 'Chọn đặt phòng'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
+              {availabilityItems.map((item) => {
+                const typeId = item.room_type?.room_type_id;
+                const nightly = item.nightly_price ?? item.room_type?.base_price;
+                return (
+                  <tr key={typeId} style={{ borderBottom: '1px solid #dee2e6' }}>
+                    <td style={{ padding: 10 }}>
+                      <strong>{item.room_type?.name || `Loại #${typeId}`}</strong>
+                    </td>
+                    <td style={{ padding: 10 }}>
+                      {item.room_type?.max_guests != null ? `${item.room_type.max_guests} khách` : '—'}
+                    </td>
+                    <td style={{ padding: 10 }}>{item.available_rooms} phòng</td>
+                    <td style={{ padding: 10 }}>
+                      {nightly != null ? `${Number(nightly).toLocaleString('vi-VN')} VNĐ` : 'Chưa có giá'}
+                    </td>
+                    <td style={{ padding: 10 }}>
+                      {item.total_price != null
+                        ? `${Number(item.total_price).toLocaleString('vi-VN')} VNĐ`
+                        : '—'}
+                    </td>
+                    <td style={{ padding: 10 }}>
+                      <button
+                        type="button"
+                        onClick={() => handleAddRoomLine(item)}
+                        style={{
+                          padding: '6px 12px',
+                          backgroundColor: '#1976d2',
+                          color: '#fff',
+                          border: 'none',
+                          borderRadius: 4,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        + Thêm vào đơn đặt phòng
+                      </button>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -425,7 +486,7 @@ export default function BookingPage() {
               <button
                 type="button"
                 disabled={submittingBooking}
-                onClick={() => setSelectedRoom(null)}
+                onClick={() => setBookingLines([])}
                 style={{
                   padding: '10px 16px',
                   backgroundColor: '#e0e0e0',
