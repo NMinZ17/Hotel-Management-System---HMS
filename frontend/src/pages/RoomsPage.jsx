@@ -53,6 +53,24 @@ export default function RoomsPage() {
     setCurrentPage(1);
   }, [headerSearchText]);
 
+  const handleFilterChange = (key, value) => {
+    if (key === 'checkIn') setCheckIn(value);
+    else if (key === 'checkOut') setCheckOut(value);
+    else if (key === 'capacityInput') setCapacityInput(value);
+  };
+
+  const handleResetFilters = () => {
+    setCheckIn('');
+    setCheckOut('');
+    setCapacityInput('');
+    setAppliedFilter({ capacity: 0 });
+    setAvailableTypeIds(null);
+    setSelectedRoomType('ALL');
+    setSortBy('default');
+    setError(null);
+    setCurrentPage(1);
+  };
+
   // Danh sách loại phòng duy nhất cho dropdown Bộ lọc/sắp xếp
   const roomTypes = useMemo(() => {
     const map = new Map();
@@ -100,7 +118,7 @@ export default function RoomsPage() {
     }
 
     return result;
-  }, [rooms, headerSearchText, appliedFilter, selectedRoomType, sortBy]);
+  }, [rooms, headerSearchText, appliedFilter, availableTypeIds, selectedRoomType, sortBy]);
 
   const totalPages = Math.max(1, Math.ceil(filteredRooms.length / ITEMS_PER_PAGE));
   const paginatedRooms = filteredRooms.slice(

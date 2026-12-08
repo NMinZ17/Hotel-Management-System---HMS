@@ -148,17 +148,18 @@ export const invoiceApi = {
 export const receptionApi = {
   searchReservations: (params) => apiClient.get('/api/reservations', { params }),
   getReservationDetail: (id) => apiClient.get(`/api/reservations/${id}`),
-  checkIn: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-in`, payload),
-  checkOut: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-out`, payload),
+  checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
 };
 
-export const folioApi = {
-  getMyFolio: (reservationId) =>
-    apiClient.get('/api/folios/my', {
-      params: reservationId ? { reservation_id: reservationId } : undefined,
-    }),
-  getByReservation: (reservationId) => apiClient.get(`/api/reservations/${reservationId}/folio`),
-  recordPayment: (folioId, payload) => apiClient.post(`/api/folios/${folioId}/payments`, payload),
+export const serviceApi = {
+  getCatalog: () => apiClient.get('/api/services'),
+  getOrders: (params) => apiClient.get('/api/service-orders', { params }),
+  createOrder: (payload) => apiClient.post('/api/service-orders', payload),
+};
+
+export const reviewApi = {
+  getByStay: (stayId) => apiClient.get('/api/reviews', { params: { stay_id: stayId } }),
+  create: (payload) => apiClient.post('/api/reviews', payload),
 };
 
 export default apiClient;

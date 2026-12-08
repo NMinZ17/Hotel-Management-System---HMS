@@ -21,14 +21,21 @@ const getCurrentUser = () => {
     return null;
   }
 };
+const isStaffUser = (user) => {
+  const roles = Array.isArray(user?.roles)
+    ? user.roles.map((r) => String(r).toUpperCase())
+    : user?.role
+      ? [String(user.role).toUpperCase()]
+      : [];
+  return roles.some((r) => ['ADMIN', 'RECEPTION', 'STAFF'].includes(r));
+};
 
 // Bảo vệ route /reception: chỉ cho phép role là staff hoặc admin
 const StaffRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   const user = getCurrentUser();
-  const role = String(user?.role || '').toLowerCase();
 
-  if (!token || !['staff', 'admin'].includes(role)) {
+  if (!token || !isStaffUser(user)) {
     return <Navigate to="/rooms" replace />;
   }
   return children;
@@ -60,8 +67,7 @@ const Layout = ({ children }) => {
         const query = searchText.trim();
         navigate(query ? `/rooms?q=${encodeURIComponent(query)}` : '/rooms');
     };
-    const role = String(currentUser?.role || '').toLowerCase();
-    const isStaffOrAdmin = ['staff', 'admin'].includes(role);
+    const isStaffOrAdmin = isStaffUser(currentUser);
 
     return (
         <div>
@@ -119,8 +125,6 @@ const Layout = ({ children }) => {
         </div>
     );
 };
-import AdminApp from './pages/Admin/AdminPages';
-import StaffPages from './pages/staff/StaffPages';
 
 function App() {
   return (
