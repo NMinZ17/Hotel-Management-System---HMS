@@ -652,4 +652,202 @@
   }
 }
 
-/* HMS-W3-THU: service orders & status badge styles */
+/* ===== W4: STATUS TAGS, PERMISSIONS, TABS & FORMS ===== */
+
+.staff-status-inspected,
+.staff-status-resolved,
+.staff-status-closed {
+  background: #E3F1E9;
+  color: #28734B;
+}
+
+.staff-status-open,
+.staff-status-minor_issue {
+  background: #F5EDDA;
+  color: #8A682B;
+}
+
+.staff-status-blocked,
+.staff-status-out_of_order,
+.staff-status-out_of_service {
+  background: #F6E5E3;
+  color: #A34E48;
+}
+
+.staff-notice--warn {
+  margin-bottom: 20px;
+  border-left: 4px solid #C69A4B;
+  background: #FFFBF2;
+}
+
+.staff-notice--error {
+  margin-bottom: 20px;
+  border-left: 4px solid #B54747;
+  background: #FEF5F4;
+}
+
+.staff-notice--warn h3,
+.staff-notice--error h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  color: #1C2A33;
+}
+
+.staff-notice--info p,
+.staff-notice--warn p,
+.staff-notice--error p {
+  margin: 0;
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+}
+
+.staff-identity-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 16px;
+  margin-bottom: 18px;
+  border: 1px solid #DCE8E5;
+  border-radius: 10px;
+  background: #FFFFFF;
+  font-size: 13px;
+  color: #334155;
+}
+
+.staff-identity-badges {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.staff-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #E3EEF0;
+  color: #2B6B7A;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.staff-chip--lock {
+  background: #F6E5E3;
+  color: #A34E48;
+}
+
+.staff-tabs {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.staff-tab {
+  padding: 10px 16px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #475569;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.15s ease;
+}
+
+.staff-tab:hover {
+  border-color: #2B6B7A;
+  color: #2B6B7A;
+}
+
+.staff-tab.active {
+  background: #2B6B7A;
+  border-color: #2B6B7A;
+  color: #FFFFFF;
+}
+
+.staff-form-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 12px;
+  padding: 18px 20px;
+  margin-bottom: 20px;
+}
+
+.staff-form-card h3 {
+  margin: 0 0 12px;
+  font-size: 15px;
+  color: #1C2A33;
+}
+
+.staff-form-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+
+.staff-form-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 180px;
+  flex: 1 1 200px;
+}
+
+.staff-form-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #40545B;
+}
+
+.staff-form-field input,
+.staff-form-field select {
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #1A202C;
+  font-size: 13px;
+}
+
+.staff-action-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.staff-ownership-lock {
+  display: block;
+  margin-top: 4px;
+  font-size: 11px;
+  color: #A34E48;
+  font-weight: 600;
+}
+
+.staff-assign-inline {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.staff-assign-input {
+  width: 82px;
+  padding: 5px 8px;
+  border: 1px solid #CBD5E1;
+  border-radius: 6px;
+  font-size: 12px;
+}
+
+.staff-submeta {
+  margin-top: 4px;
+  font-size: 11px;
+  color: #64748B;
+}
+
+/* HMS-W4-THU: service orders, housekeeping, maintenance & room status styles */

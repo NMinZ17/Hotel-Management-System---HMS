@@ -1,4 +1,5 @@
 ﻿import { useRef, useState } from 'react';
+import DashboardR06Section from './common/DashboardR06Section.jsx';
 import './AdminLayout.css';
 
 /* Menu + icons */
@@ -162,6 +163,8 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
           onLink={go('reports')}
         />
       </section>
+
+      <DashboardR06Section onOpenReports={go('reports')} />
 
       <section className="dashboard-middle">
         <article className="dashboard-panel">

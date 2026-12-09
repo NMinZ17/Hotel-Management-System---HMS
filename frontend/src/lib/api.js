@@ -145,6 +145,50 @@ export const invoiceApi = {
   recordPayment: (invoiceId, payload) => apiClient.post(`/api/invoices/${invoiceId}/payments`, payload),
 };
 
+// 5. API Dịch vụ bổ sung (Tuần 4)
+export const serviceOrderApi = {
+  list: (params) => apiClient.get('/api/service-orders', { params }),
+  listCatalog: (params) => apiClient.get('/api/services', { params }),
+  create: (payload) => apiClient.post('/api/service-orders', payload),
+  assign: (orderId, payload) => apiClient.post(`/api/service-orders/${orderId}/assign`, payload),
+  claim: (orderId) => apiClient.post(`/api/service-orders/${orderId}/claim`),
+  complete: (orderId) => apiClient.post(`/api/service-orders/${orderId}/complete`),
+  cancel: (orderId, payload) => apiClient.post(`/api/service-orders/${orderId}/cancel`, payload),
+};
+
+// 6. API Dọn phòng & Bảo trì (Tuần 4)
+export const housekeepingApi = {
+  list: (params) => apiClient.get('/api/housekeeping-tasks', { params }),
+  create: (payload) => apiClient.post('/api/housekeeping-tasks', payload),
+  assign: (taskId, payload) => apiClient.post(`/api/housekeeping-tasks/${taskId}/assign`, payload),
+  start: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/start`),
+  complete: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/complete`),
+  cancel: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/cancel`),
+  updateRoomStatus: (roomId, payload) =>
+    apiClient.patch(`/api/rooms/${roomId}/housekeeping-status`, payload),
+};
+
+export const maintenanceApi = {
+  list: (params) => apiClient.get('/api/maintenance-tickets', { params }),
+  create: (payload) => apiClient.post('/api/maintenance-tickets', payload),
+  assign: (ticketId, payload) =>
+    apiClient.post(`/api/maintenance-tickets/${ticketId}/assign`, payload),
+  start: (ticketId) => apiClient.post(`/api/maintenance-tickets/${ticketId}/start`),
+  resolve: (ticketId, payload) =>
+    apiClient.post(`/api/maintenance-tickets/${ticketId}/resolve`, payload),
+  close: (ticketId) => apiClient.post(`/api/maintenance-tickets/${ticketId}/close`),
+};
+
+// 7. API Báo cáo Admin R01-R06 (Tuần 4-5, theo docs/REPORT_FORMULAS_R01_R06.md)
+export const reportApi = {
+  getOccupancy: (params) => apiClient.get('/api/v1/reports/r01-occupancy', { params }),
+  getRevenue: (params) => apiClient.get('/api/v1/reports/r02-revenue', { params }),
+  getBillingCashflow: (params) => apiClient.get('/api/v1/reports/r03-billing-cashflow', { params }),
+  getBookingFunnel: (params) => apiClient.get('/api/v1/reports/r04-booking-funnel', { params }),
+  getServices: (params) => apiClient.get('/api/v1/reports/r05-services', { params }),
+  getOperationsCsat: (params) => apiClient.get('/api/v1/reports/r06-operations-csat', { params }),
+};
+
 export default apiClient;
 
 // HMS-W3-THU: synced W3 API endpoints
