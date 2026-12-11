@@ -269,7 +269,7 @@ Ghi nhận từng khoản phát sinh chi tiết (tiền phòng từng đêm, d�
 | `entry_type` | `VARCHAR(10)` | Có | — | `CHECK IN ('CHARGE', 'DISCOUNT', 'TAX', 'ADJUSTMENT')` — Phân loại bút toán kế toán. |
 | `description` | `VARCHAR(200)` | Có | — | Nội dung diễn giải khoản phát sinh. |
 | `quantity` | `NUMERIC(10,2)` | Có | `1` | `CHECK (quantity > 0)` — Số lượng đơn vị tính (số đêm, số suất...). |
-| `unit_price` | `NUMERIC(14,2)` | Có | — | `CHECK` kiểm soát `>= 0` đối với `CHARGE`/`TAX`; cho phép giá trị âm với `DISCOUNT`/`ADJUSTMENT`. |
+| `unit_price` | `NUMERIC(14,2)` | Có | — | `CHECK` (gia cố ở `V002`): `>= 0` đối với `CHARGE`/`TAX`; `<= 0` bắt buộc đối với `DISCOUNT`; tự do với `ADJUSTMENT`. |
 | `source_key` | `VARCHAR(120)` | Không | `NULL` | `UNIQUE INDEX (folio_id, source_key) WHERE NOT NULL` — Khóa định danh nguồn phát sinh để chống ghi trùng tự động (idempotency). |
 | `occurred_at` | `TIMESTAMPTZ` | Có | `CURRENT_TIMESTAMP` | Thời điểm phát sinh nghiệp vụ. |
 
@@ -373,7 +373,7 @@ Lưu trữ từng hạng mục dịch vụ trong đơn và liên kết sang bút
 | `service_id` | `BIGINT` | Có | — | `FK -> service(service_id) ON DELETE RESTRICT` — Dịch vụ được sử dụng. |
 | `quantity` | `NUMERIC(10,2)` | Có | `1` | `CHECK (quantity > 0)` — Số lượng sử dụng. |
 | `unit_price` | `NUMERIC(14,2)` | Có | — | `CHECK (unit_price >= 0)` — Đơn giá chốt tại thời điểm gọi dịch vụ. |
-| `folio_item_id` | `BIGINT` | Không | `NULL` | `UNIQUE INDEX WHERE NOT NULL, FK -> folio_item(folio_item_id) ON DELETE SET NULL` — Tham chiếu 1–1 tới bút toán đã hạch toán vào sổ cái `folio_item`. |
+| `folio_item_id` | `BIGINT` | Không | `NULL` | `UNIQUE INDEX WHERE NOT NULL, FK -> folio_item(folio_item_id) ON DELETE RESTRICT` (gia cố ở `V002`) — Tham chiếu 1–1 tới bút toán đã hạch toán vào sổ cái `folio_item`. |
 
 ---
 
@@ -416,3 +416,11 @@ Ghi vết toàn bộ các thao tác nghiệp vụ nhạy cảm phục vụ truy 
 | `uq_payment_transaction_ref` | `payment` | `UNIQUE INDEX ON payment(transaction_ref) WHERE transaction_ref IS NOT NULL` | Chống hạch toán trùng lặp cùng một mã giao dịch chuyển khoản ngân hàng hoặc biên lai POS. |
 | `uq_service_order_item_folio_item` | `service_order_item` | `UNIQUE INDEX ON service_order_item(folio_item_id) WHERE folio_item_id IS NOT NULL` | Đảm bảo mỗi dòng chi tiết dịch vụ chỉ được chuyển sang đúng một bút toán trên sổ cái `folio_item`. |
 | `uq_reservation_guest_one_primary` | `reservation_guest` | `UNIQUE INDEX ON reservation_guest(reservation_id) WHERE is_primary = TRUE` | Đảm bảo mỗi đơn đặt phòng có tối đa một khách hàng đại diện chính. |
+
+---
+
+## 7. Trigger & Đồng bộ từ Migration `V002`
+
+| Tên Trigger / Function | Bảng áp dụng | Sự kiện | Hành vi nghiệp vụ |
+| :--- | :--- | :--- | :--- |
+| `trg_sync_reservation_room_cancel` / `fn_sync_reservation_room_cancel()` | `reservation` | `AFTER UPDATE OF status` | Khi `reservation.status` chuyển sang `'CANCELLED'` hoặc `'NO_SHOW'`, tự động cập nhật `reservation_room.is_cancelled = TRUE` cho các phòng đang active để giải phóng lịch phòng trên chỉ mục GiST. |
