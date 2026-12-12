@@ -1,0 +1,25 @@
+# Systemd unit for HMS FastAPI Backend on VM2 (HMS-W5-MINH, Issue #18)
+# Copy to /etc/systemd/system/hms-api.service and keep secrets ONLY in /etc/hms/backend.env (chmod 600).
+
+[Unit]
+Description=HMS FastAPI Backend (VM2)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/hms/backend
+EnvironmentFile=/etc/hms/backend.env
+ExecStart=/opt/hms/backend/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 2
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/var/log/hms
+
+[Install]
+WantedBy=multi-user.target
