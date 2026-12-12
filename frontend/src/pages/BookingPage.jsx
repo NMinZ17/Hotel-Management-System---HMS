@@ -2,20 +2,28 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { roomApi, reservationApi } from '../lib/api';
 
+function diffDays(checkIn, checkOut) {
+  if (!checkIn || !checkOut) return 1;
+  const ms = new Date(checkOut) - new Date(checkIn);
+  const days = Math.round(ms / (1000 * 60 * 60 * 24));
+  return days > 0 ? days : 1;
+}
+
 export default function BookingPage() {
   // Bộ lọc tìm phòng
   const [searchParams, setSearchParams] = useState({
     check_in: '',
     check_out: '',
+    guests: 1,
     room_type: '',
   });
 
-  const [rooms, setRooms] = useState([]);
+  const [availabilityItems, setAvailabilityItems] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [loadingRooms, setLoadingRooms] = useState(false);
   const [searchError, setSearchError] = useState('');
 
-  // State đặt phòng 
+  // State đặt phòng
   const [bookingLines, setBookingLines] = useState([]); // Danh sách các phòng đã chọn
   const [companionGuestIds, setCompanionGuestIds] = useState('');
   const [discountCode, setDiscountCode] = useState('');
@@ -60,17 +68,31 @@ export default function BookingPage() {
         check_in: searchParams.check_in,
         check_out: searchParams.check_out,
       };
-      if (searchParams.room_type) {
-        query.room_type = searchParams.room_type;
-      }
 
       const res = await roomApi.searchAvailable(query);
-      const list = Array.isArray(res.data) ? res.data : res.data?.items || [];
-      setRooms(list);
+      let list = Array.isArray(res.data) ? res.data : res.data?.items || [];
+
+      // Lọc theo loại phòng người dùng chọn
+      if (searchParams.room_type) {
+        const keyword = searchParams.room_type.toLowerCase();
+        list = list.filter((item) =>
+          (item.room_type?.name || '').toLowerCase().includes(keyword)
+        );
+      }
+
+      // Lọc theo số khách / phòng (nếu có nhập)
+      const minGuests = Number(searchParams.guests) || 1;
+      if (minGuests > 1) {
+        list = list.filter(
+          (item) => item.room_type?.max_guests == null || item.room_type.max_guests >= minGuests
+        );
+      }
+
+      setAvailabilityItems(list);
       setHasSearched(true);
     } catch (err) {
       setSearchError(err.message || 'Không thể tải danh sách phòng trống.');
-      setRooms([]);
+      setAvailabilityItems([]);
     } finally {
       setLoadingRooms(false);
     }
