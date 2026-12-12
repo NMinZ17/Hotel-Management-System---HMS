@@ -5,6 +5,8 @@ from fastapi.responses import RedirectResponse
 from app.config import Settings
 from app.routers.auth import router as auth_router
 from app.routers.operations import router as operations_router
+from app.routers.reports import alias_router as reports_alias_router
+from app.routers.reports import router as reports_router
 from app.routers.reservations import router as reservations_router
 from app.routers.rooms import router as rooms_router
 from app.routers.stays import router as stays_router
@@ -14,7 +16,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings if settings is not None else Settings.from_environment()
     application = FastAPI(
         title="HMS API",
-        version="0.4.0",
+        version="0.5.0",
         description=(
             "API quản lý khách sạn HMS: xác thực, đặt phòng, lưu trú/folio/hóa đơn, "
             "dịch vụ/vận hành và 6 báo cáo quản trị R01–R06."
@@ -43,6 +45,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(reservations_router)
     application.include_router(stays_router)
     application.include_router(operations_router)
+    application.include_router(reports_router)
+    application.include_router(reports_alias_router)
     return application
 
 

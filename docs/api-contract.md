@@ -144,3 +144,18 @@ Các nhóm vai trò nhân viên được hỗ trợ: `ADMIN`, `RECEPTION`, `HOUS
 | `POST /api/maintenance-tickets/{id}/assign` · `/start` · `/resolve` · `/close` | Nhân viên (theo phân công) | 200 `MaintenanceTicketOut`; `/close` khôi phục `room.maintenance_status = 'OK'` khi không còn phiếu mở trên phòng đó |
 | `GET /api/reviews?stay_id?&limit=50&offset=0` | Công khai | 200 mảng `ReviewOut` |
 | `POST /api/reviews` `{stay_id, rating: 1..5, comment?}` | GUEST (thuộc lượt ở) | 201 `ReviewOut`; 409 `STAY_NOT_CHECKED_OUT` nếu chưa check-out hoặc `REVIEW_ALREADY_EXISTS` nếu đánh giá trùng |
+
+## Tuần 5: sáu báo cáo quản trị R01–R06 và phân trang
+
+Tất cả 6 endpoint báo cáo chỉ dành cho tài khoản có vai trò **`ADMIN`** (`401` chưa đăng nhập, `403 FORBIDDEN` cho `GUEST` và các vai trò nhân viên khác). Dùng khoảng nửa mở `[from_date, to_date)` theo múi giờ `Asia/Ho_Chi_Minh`, bắt buộc `to_date > from_date` và tối đa `366` ngày (`422 INVALID_REPORT_PERIOD`). Hỗ trợ đồng thời tiền tố `/api/v1/reports/...` (chuẩn frontend) và `/api/reports/...`.
+
+| Endpoint | Tham số lọc | Kết quả |
+| --- | --- | --- |
+| `GET /api/v1/reports/r01-occupancy` | `from_date`, `to_date`, `room_type_id?` | 200 `{report_code: "R01", period, summary, breakdown_by_room_type}` |
+| `GET /api/v1/reports/r02-revenue` | `from_date`, `to_date`, `room_type_id?`, `granularity=DAY\|WEEK\|MONTH`, `limit=366` | 200 `{report_code: "R02", period, currency, summary, series}` (aggregate `folio_item` tách biệt với `invoice`) |
+| `GET /api/v1/reports/r03-billing-cashflow` | `from_date`, `to_date`, `limit=100` | 200 `{report_code: "R03", period, currency, summary, collections_by_method, open_folios}` (aggregate `payment` & `stay_room` tách biệt) |
+| `GET /api/v1/reports/r04-booking-funnel` | `from_date`, `to_date`, `room_type_id?` | 200 `{report_code: "R04", period, summary, promo_performance}` |
+| `GET /api/v1/reports/r05-services` | `from_date`, `to_date` | 200 `{report_code: "R05", period, currency, summary, breakdown_by_category}` |
+| `GET /api/v1/reports/r06-operations-csat` | `from_date`, `to_date` | 200 `{report_code: "R06", period, housekeeping, maintenance, guest_satisfaction}` |
+
+
