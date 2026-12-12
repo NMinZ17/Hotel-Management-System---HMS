@@ -105,7 +105,7 @@ export default function LoginPage() {
   };
 
   return (
-    <div style={{ maxWidth: 460, margin: '32px auto', padding: 24, border: '1px solid #ddd', borderRadius: 8 }}>
+    <div style={{ color: '#0f172a', maxWidth: 460, margin: '32px auto', padding: 24, border: '1px solid #ddd', borderRadius: 8 }}>
       <h1 style={{ marginTop: 0 }}>
         {mode === 'login' ? 'Đăng nhập hệ thống' : 'Đăng ký tài khoản khách'}
       </h1>
@@ -114,6 +114,7 @@ export default function LoginPage() {
       {currentUser && (
         <div
           style={{
+            color: '#0f172a',
             padding: 12,
             marginBottom: 16,
             backgroundColor: '#e8f5e9',
