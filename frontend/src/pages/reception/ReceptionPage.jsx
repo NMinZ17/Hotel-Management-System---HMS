@@ -1,6 +1,7 @@
 import { useState, useCallback } from 'react';
 import { receptionApi, stayApi, folioApi, invoiceApi } from '../../lib/api';
-import './reception.css';
+import FolioTotals from '../../components/common/FolioTotals';
+import './Reception.css';
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '—';
@@ -165,7 +166,7 @@ export default function ReceptionPage() {
       const payRes = await invoiceApi.recordPayment(invoiceId, {
         amount: numericAmount,
         method: paymentForm.method,
-        ...(paymentForm.note.trim() ? { note: paymentForm.note.trim() } : {}),
+        ...(paymentForm.note.trim() ? { transaction_ref: paymentForm.note.trim() } : {}),
       });
 
       // Cập nhật lại trạng thái hóa đơn mới nhất
@@ -278,8 +279,8 @@ export default function ReceptionPage() {
           {detail && (
             <div className="reception-detail-grid">
               <div>
-                <p><strong>Mã khách chính (Guest ID):</strong> {detail.guest_id ?? '—'}</p>
                 <p><strong>Mã giảm giá:</strong> {detail.discount_code || 'Không có'}</p>
+                <p><strong>Tổng tiền đặt phòng:</strong> {formatCurrency(detail.total_price)}</p>
                 {detail.note && <p><strong>Ghi chú:</strong> {detail.note}</p>}
               </div>
               <div>
@@ -287,7 +288,7 @@ export default function ReceptionPage() {
                   <strong>Danh sách phòng:</strong>{' '}
                   {Array.isArray(detail.rooms) && detail.rooms.length > 0
                     ? detail.rooms
-                        .map((r) => `Phòng ${r.room_number || r.room_id} (${r.check_in} → ${r.check_out})`)
+                        .map((r) => `Phòng ${r.room_number || r.room_id} (${r.check_in_date} → ${r.check_out_date})`)
                         .join('; ')
                     : '—'}
                 </p>
@@ -323,46 +324,7 @@ export default function ReceptionPage() {
                 <span className="rc-badge">Folio: {folio.status}</span>
               </div>
 
-              <table className="reception-table" style={{ marginBottom: 14 }}>
-                <tbody>
-                  <tr>
-                    <td><strong>Tiền phòng</strong></td>
-                    <td>{formatCurrency(folio.room_subtotal)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Tiền dịch vụ</strong></td>
-                    <td>{formatCurrency(folio.service_subtotal)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Giảm giá</strong></td>
-                    <td>-{formatCurrency(folio.discount_amount ?? 0)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Tạm tính trước thuế (Net)</strong></td>
-                    <td>{formatCurrency(folio.net_subtotal)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Thuế VAT (8%)</strong></td>
-                    <td>{formatCurrency(folio.tax_amount)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Tổng sau thuế (Gross Total)</strong></td>
-                    <td><strong>{formatCurrency(folio.gross_total)}</strong></td>
-                  </tr>
-                  <tr>
-                    <td><strong>Đã thanh toán</strong></td>
-                    <td>{formatCurrency(folio.paid_total)}</td>
-                  </tr>
-                  <tr>
-                    <td><strong>Còn phải thu (Balance Due)</strong></td>
-                    <td>
-                      <strong style={{ color: balanceDue > 0 ? '#dc2626' : '#16a34a' }}>
-                        {formatCurrency(folio.balance_due)}
-                      </strong>
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
+              <FolioTotals folio={folio} />
 
               {/* Bước C: Xuất hóa đơn -> Thu tiền */}
               {canCheckOut && (
@@ -419,7 +381,7 @@ export default function ReceptionPage() {
                           </select>
                         </div>
                         <div>
-                          <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Ghi chú</label>
+                          <label style={{ display: 'block', fontSize: 13, marginBottom: 4 }}>Mã giao dịch / ghi chú</label>
                           <input
                             type="text"
                             className="reception-input"

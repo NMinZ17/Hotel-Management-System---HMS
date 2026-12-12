@@ -209,7 +209,6 @@ export default function BookingPage() {
           .filter((item) => item.available_rooms > 0)
       );
     } catch (err) {
-      // Hiển thị rõ lỗi hết phòng (409), lỗi ngày sai (400/422) hoặc chưa đăng nhập (401)
       setBookingError(err.message || 'Đặt phòng thất bại. Vui lòng thử lại.');
     } finally {
       setSubmittingBooking(false);
@@ -217,7 +216,9 @@ export default function BookingPage() {
   };
 
   const estimatedSubtotal = bookingLines.reduce(
-    (sum, line) => sum + line.nightly_price * (line.nights || 1),0);
+    (sum, line) => sum + line.nightly_price * (line.nights || 1),
+    0
+  );
 
   const inputStyle = {
     width: '100%',
@@ -228,7 +229,7 @@ export default function BookingPage() {
     border: '1px solid #cbd5e1',
     borderRadius: 6,
     fontSize: 14,
-    };
+  };
 
   return (
     <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 20px', color: '#0f172a' }}>
@@ -299,7 +300,7 @@ export default function BookingPage() {
         </div>
 
         <div>
-          <label htmlFor="room_type_id" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
+          <label htmlFor="room_type" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
             Loại phòng
           </label>
           <select
@@ -395,7 +396,7 @@ export default function BookingPage() {
           )}
           {confirmationData.total_price !== undefined && (
             <p style={{ margin: '6px 0' }}>
-              <strong>Tổng tiền dự kiến:</strong> {Number(confirmationData.total_price).toLocaleString('vi-VN')} VNĐ
+              <strong>Tổng tiền phòng (chưa gồm VAT):</strong> {Number(confirmationData.total_price).toLocaleString('vi-VN')} VNĐ
             </p>
           )}
           {confirmationData.note && (
@@ -532,7 +533,7 @@ export default function BookingPage() {
               Đơn đặt phòng ({bookingLines.length} phòng • {searchParams.check_in} → {searchParams.check_out})
             </h2>
             <span style={{ fontSize: 15, fontWeight: 700, color: '#1d4ed8' }}>
-              Tạm tính: {estimatedSubtotal.toLocaleString('vi-VN')} VNĐ
+              Tạm tính (chưa gồm VAT): {estimatedSubtotal.toLocaleString('vi-VN')} VNĐ
             </span>
           </div>
 
@@ -634,7 +635,7 @@ export default function BookingPage() {
                   Mã giảm giá (nếu có)
                 </label>
                 <input
-                  id="promo_code"
+                  id="discount_code"
                   type="text"
                   maxLength={30}
                   value={discountCode}

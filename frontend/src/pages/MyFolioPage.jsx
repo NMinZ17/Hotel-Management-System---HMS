@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import FolioTotals from '../components/common/FolioTotals';
 import { Link, useSearchParams } from 'react-router-dom';
 import { reservationApi, stayApi, folioApi, serviceApi } from '../lib/api';
 
@@ -331,42 +332,7 @@ export default function MyFolioPage() {
               </span>
             </div>
 
-            <table style={tableStyle}>
-              <tbody>
-                <tr>
-                  <td style={cellStyle}><strong>Tiền phòng</strong></td>
-                  <td style={cellStyle}>{formatCurrency(folio.room_subtotal)}</td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Dịch vụ sử dụng thêm</strong></td>
-                  <td style={cellStyle}>{formatCurrency(folio.service_subtotal ?? 0)}</td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Giảm giá / Khuyến mãi</strong></td>
-                  <td style={cellStyle}>-{formatCurrency(folio.discount_amount ?? 0)}</td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Thuế VAT (8%)</strong></td>
-                  <td style={cellStyle}>{formatCurrency(folio.tax_amount ?? 0)}</td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Tổng cộng sau thuế</strong></td>
-                  <td style={cellStyle}><strong>{formatCurrency(folio.gross_total)}</strong></td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Đã thanh toán</strong></td>
-                  <td style={cellStyle}>{formatCurrency(folio.paid_amount ?? 0)}</td>
-                </tr>
-                <tr>
-                  <td style={cellStyle}><strong>Số tiền còn lại (Công nợ)</strong></td>
-                  <td style={cellStyle}>
-                    <strong style={{ color: Number(folio.balance_due) > 0 ? '#dc2626' : '#16a34a' }}>
-                      {formatCurrency(folio.balance_due)}
-                    </strong>
-                  </td>
-                </tr>
-              </tbody>
-            </table>
+            <FolioTotals folio={folio} />
           </div>
 
           {/* Gọi thêm dịch vụ lưu trú (Nhiệm vụ 1) */}

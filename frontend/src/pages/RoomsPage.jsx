@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { roomApi } from '../lib/api';
+import { fetchAllRooms } from '../lib/fetchAllRooms';
 
 const ROOM_IMAGES = [
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
@@ -35,7 +35,7 @@ export default function RoomsPage() {
   useEffect(() => {
     const fetchRooms = async () => {
       try {
-        const response = await roomApi.getAll();
+        const response = await fetchAllRooms();
         const list = Array.isArray(response) ? response : response?.data || [];
         setRooms(list);
       } catch (err) {
@@ -129,6 +129,19 @@ export default function RoomsPage() {
   const handleApplySearch = () => {
     setAppliedFilter({ capacity: Number(capacityInput) || 0 });
     setCurrentPage(1);
+  };
+
+  const getPageItems = (current, total) => {
+    if (total <= 5) {
+      return Array.from({ length: total }, (_, i) => i + 1);
+    }
+    if (current <= 2) {
+      return [1, 2, '...', total];
+    }
+    if (current >= total - 1) {
+      return [1, '...', total - 1, total];
+    }
+    return [1, '...', current - 1, current, current + 1, '...', total];
   };
 
   const today = new Date().toISOString().split('T')[0];
@@ -257,19 +270,39 @@ export default function RoomsPage() {
           </section>
         )}
 
-        {/* PHÂN TRANG: 1 2 > */}
+        {/* PHÂN TRANG RÚT GỌN: ◀ 1 2 ... 34 ▶ */}
         {!loading && !error && filteredRooms.length > 0 && (
           <nav className="pagination-bar" aria-label="Phân trang">
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
-              <button
-                key={page}
-                type="button"
-                className={`page-btn ${currentPage === page ? 'active' : ''}`}
-                onClick={() => setCurrentPage(page)}
-              >
-                {page}
-              </button>
-            ))}
+            <button
+              type="button"
+              className="page-btn"
+              disabled={currentPage <= 1}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              title="Trang trước"
+            >
+              ◀
+            </button>
+
+            {getPageItems(currentPage, totalPages).map((item, idx) =>
+              item === '...' ? (
+                <span
+                  key={`ellipsis-${idx}`}
+                  style={{ padding: '0 6px', color: '#64748b', fontWeight: 600, userSelect: 'none' }}
+                >
+                  ...
+                </span>
+              ) : (
+                <button
+                  key={item}
+                  type="button"
+                  className={`page-btn ${currentPage === item ? 'active' : ''}`}
+                  onClick={() => setCurrentPage(item)}
+                >
+                  {item}
+                </button>
+              )
+            )}
+
             <button
               type="button"
               className="page-btn"
