@@ -159,6 +159,8 @@ class ReservationOut(BaseModel):
     created_at: datetime | None
     cancelled_at: datetime | None
     note: str | None
+    stay_id: int | None = None
+    folio_id: int | None = None
     rooms: list[ReservationRoomOut]
     subtotal: Decimal = Decimal("0.00")
     discount_code: str | None = None
@@ -263,3 +265,156 @@ class PaymentResultOut(BaseModel):
     payment: PaymentOut
     invoice: InvoiceOut
     idempotent_replay: bool = False
+
+
+# ---- Week 4: services, housekeeping, maintenance and reviews ------------
+
+
+class ServiceCatalogOut(BaseModel):
+    service_id: int
+    name: str
+    category: str
+    unit_price: Decimal
+    is_active: bool
+
+
+class ServiceOrderItemRequest(BaseModel):
+    service_id: int = Field(gt=0, le=9223372036854775807)
+    quantity: Decimal = Field(default=Decimal("1"), gt=0, max_digits=10, decimal_places=2)
+
+
+class ServiceOrderCreateRequest(BaseModel):
+    """Accepts either `{stay_id, service_id, quantity}` (Guest UI) or `{stay_room_id, items}`."""
+
+    stay_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    stay_room_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    service_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    quantity: Decimal = Field(default=Decimal("1"), gt=0, max_digits=10, decimal_places=2)
+    items: list[ServiceOrderItemRequest] | None = Field(default=None, min_length=1, max_length=30)
+    assigned_to: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    note: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def _validate_order(self) -> "ServiceOrderCreateRequest":
+        if self.stay_id is None and self.stay_room_id is None:
+            raise ValueError("Cần truyền `stay_id` hoặc `stay_room_id`.")
+        if self.items is not None:
+            if self.service_id is not None:
+                raise ValueError("Không truyền đồng thời `items` và `service_id`.")
+        elif self.service_id is None:
+            raise ValueError("Cần truyền `service_id` hoặc danh sách `items`.")
+        return self
+
+    def normalized_items(self) -> list[ServiceOrderItemRequest]:
+        if self.items is not None:
+            return self.items
+        return [ServiceOrderItemRequest(service_id=self.service_id, quantity=self.quantity)]
+
+
+class ServiceOrderItemOut(BaseModel):
+    service_order_item_id: int
+    service_id: int
+    service_name: str
+    name: str
+    category: str
+    quantity: Decimal
+    unit_price: Decimal
+    line_total: Decimal
+    folio_item_id: int | None
+    source_key: str | None
+
+
+class ServiceOrderOut(BaseModel):
+    service_order_id: int
+    stay_id: int
+    stay_room_id: int
+    room_id: int
+    room_number: str | None
+    assigned_to: int | None
+    assignee_name: str | None
+    status: str
+    ordered_at: datetime | None
+    completed_at: datetime | None
+    service_id: int | None = None
+    service_name: str | None = None
+    category: str | None = None
+    quantity: Decimal = Decimal("0.00")
+    unit_price: Decimal = Decimal("0.00")
+    line_total: Decimal = Decimal("0.00")
+    total_price: Decimal = Decimal("0.00")
+    folio_item_id: int | None = None
+    source_key: str | None = None
+    service: ServiceCatalogOut | None = None
+    items: list[ServiceOrderItemOut]
+
+
+class AssignEmployeeRequest(BaseModel):
+    assigned_to: int = Field(gt=0, le=9223372036854775807)
+
+
+class CancelOrderRequest(BaseModel):
+    reason: str | None = Field(default=None, max_length=200)
+
+
+class HousekeepingTaskCreateRequest(BaseModel):
+    room_id: int = Field(gt=0, le=9223372036854775807)
+    assigned_to: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    scheduled_at: datetime | None = None
+
+
+class HousekeepingTaskOut(BaseModel):
+    task_id: int
+    room_id: int
+    room_number: str | None
+    assigned_to: int | None
+    assignee_name: str | None
+    scheduled_at: datetime
+    completed_at: datetime | None
+    status: str
+
+
+class RoomHousekeepingStatusRequest(BaseModel):
+    housekeeping_status: Literal["CLEAN", "DIRTY", "INSPECTED", "OUT_OF_SERVICE"]
+
+
+class MaintenanceTicketCreateRequest(BaseModel):
+    room_id: int = Field(gt=0, le=9223372036854775807)
+    description: Annotated[
+        str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)
+    ]
+    assigned_to: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    maintenance_status: Literal["MINOR_ISSUE", "OUT_OF_ORDER"] = "OUT_OF_ORDER"
+
+
+class MaintenanceTicketResolveRequest(BaseModel):
+    note: str | None = Field(default=None, max_length=200)
+
+
+class MaintenanceTicketOut(BaseModel):
+    ticket_id: int
+    room_id: int
+    room_number: str | None
+    reported_by: int
+    reported_by_name: str | None
+    assigned_to: int | None
+    assignee_name: str | None
+    description: str
+    status: str
+    reported_at: datetime
+    closed_at: datetime | None
+
+
+class ReviewCreateRequest(BaseModel):
+    stay_id: int = Field(gt=0, le=9223372036854775807)
+    rating: int = Field(ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewOut(BaseModel):
+    review_id: int
+    stay_id: int
+    guest_id: int
+    guest_name: str | None = None
+    rating: int
+    comment: str | None
+    created_at: datetime | None

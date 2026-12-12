@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, current_user, require_guest
+from app.deps import CurrentUser, current_user, require_guest, require_staff
 from app.schemas import AvailabilityItem, ReservationOut, ReservationRequest
 from app.services import booking
 
@@ -28,11 +28,30 @@ def availability(
         return booking.search_availability(connection, check_in, check_out, guests, room_type_id)
 
 
+@router.get(
+    "/reservations",
+    response_model=list[ReservationOut],
+    summary="Danh sách đơn đặt phòng có phân trang (nhân viên / lễ tân / admin)",
+)
+def list_all_reservations(
+    request: Request,
+    status: Annotated[str | None, Query(max_length=15)] = None,
+    guest_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    user: CurrentUser = Depends(require_staff),
+):
+    with get_db(request) as connection:
+        return booking.list_reservations(
+            connection, status=status, guest_id=guest_id, limit=limit, offset=offset
+        )
+
+
 @router.post(
     "/reservations",
     response_model=ReservationOut,
     status_code=201,
-    summary="Đặt một phòng theo loại phòng; server chọn phòng vật lý",
+    summary="Đặt một hoặc nhiều phòng theo loại phòng; server chọn phòng vật lý nguyên tử",
 )
 def create_reservation(
     body: ReservationRequest, request: Request, user: CurrentUser = Depends(require_guest)
@@ -44,11 +63,16 @@ def create_reservation(
 @router.get(
     "/reservations/mine",
     response_model=list[ReservationOut],
-    summary="Đơn đặt phòng của tôi",
+    summary="Đơn đặt phòng của tôi (có phân trang)",
 )
-def my_reservations(request: Request, user: CurrentUser = Depends(require_guest)):
+def my_reservations(
+    request: Request,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    user: CurrentUser = Depends(require_guest),
+):
     with get_db(request) as connection:
-        return booking.list_my_reservations(connection, user)
+        return booking.list_my_reservations(connection, user, limit=limit, offset=offset)
 
 
 @router.get(

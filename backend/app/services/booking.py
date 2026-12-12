@@ -30,6 +30,10 @@ _ID_TABLES = {
     ("invoice", "invoice_id"),
     ("payment", "payment_id"),
     ("housekeeping_task", "task_id"),
+    ("maintenance_ticket", "ticket_id"),
+    ("service_order", "service_order_id"),
+    ("service_order_item", "service_order_item_id"),
+    ("guest_review", "review_id"),
     ("audit_event", "event_id"),
 }
 
@@ -362,8 +366,15 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
     if not reservation_ids:
         return []
     heads = connection.execute(
-        "SELECT reservation_id, status, created_at, cancelled_at, note FROM reservation "
-        "WHERE reservation_id = ANY(%s) ORDER BY created_at DESC NULLS LAST, reservation_id DESC",
+        """
+        SELECT r.reservation_id, r.status, r.created_at, r.cancelled_at, r.note,
+               s.stay_id, f.folio_id
+        FROM reservation r
+        LEFT JOIN stay s ON s.reservation_id = r.reservation_id
+        LEFT JOIN folio f ON f.stay_id = s.stay_id
+        WHERE r.reservation_id = ANY(%s)
+        ORDER BY r.created_at DESC NULLS LAST, r.reservation_id DESC
+        """,
         (reservation_ids,),
     ).fetchall()
     lines: dict[int, list[dict]] = {}
@@ -423,12 +434,47 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
     return result
 
 
-def list_my_reservations(connection, user: CurrentUser) -> list[dict]:
+def list_my_reservations(
+    connection, user: CurrentUser, limit: int = 50, offset: int = 0
+) -> list[dict]:
     ids = [
         row["reservation_id"]
         for row in connection.execute(
-            "SELECT reservation_id FROM reservation WHERE booked_by_guest_id = %s",
-            (user.guest_id,),
+            """
+            SELECT reservation_id FROM reservation
+            WHERE booked_by_guest_id = %s
+            ORDER BY created_at DESC NULLS LAST, reservation_id DESC
+            LIMIT %s OFFSET %s
+            """,
+            (user.guest_id, limit, offset),
+        ).fetchall()
+    ]
+    return fetch_reservations(connection, ids)
+
+
+def list_reservations(
+    connection,
+    status: str | None = None,
+    guest_id: int | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict]:
+    ids = [
+        row["reservation_id"]
+        for row in connection.execute(
+            """
+            SELECT reservation_id FROM reservation
+            WHERE (%(status)s::varchar IS NULL OR status = %(status)s)
+              AND (%(guest_id)s::bigint IS NULL OR booked_by_guest_id = %(guest_id)s)
+            ORDER BY created_at DESC NULLS LAST, reservation_id DESC
+            LIMIT %(limit)s OFFSET %(offset)s
+            """,
+            {
+                "status": status.strip().upper() if status else None,
+                "guest_id": guest_id,
+                "limit": limit,
+                "offset": offset,
+            },
         ).fetchall()
     ]
     return fetch_reservations(connection, ids)

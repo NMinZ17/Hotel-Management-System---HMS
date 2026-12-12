@@ -121,19 +121,26 @@ Công thức tài chính (khớp `database/seeds/06_financial_fixture.sql` và r
 - `net = subtotal - discount_total`; `tax_amount = 8% × net` (làm tròn `ROUND_HALF_UP` đến 2 chữ số thập phân, hoặc lấy tổng các dòng `TAX` tường minh nếu có); `gross_total = net + tax_amount`; `balance_due = gross_total - paid_total`.
 - Kiểm tra phòng trước check-in: `housekeeping_status IN ('CLEAN', 'INSPECTED')` và `maintenance_status = 'OK'` (chặn `DIRTY`, `OUT_OF_SERVICE`, `MINOR_ISSUE`, `OUT_OF_ORDER`, `BLOCKED`).
 
-## Endpoint dự kiến cho các tuần sau
+## Tuần 4: dịch vụ ghi phí, dọn phòng, bảo trì, đánh giá và phân quyền
 
-Các route dưới đây vẫn là kế hoạch.
+Các nhóm vai trò nhân viên được hỗ trợ: `ADMIN`, `RECEPTION`, `HOUSEKEEPING`, `MAINTENANCE`, `ACCOUNTANT` (nhóm điều phối/quản lý: `ADMIN`, `RECEPTION`). Nhân viên chỉ được thao tác (`claim`, `start`, `complete`, `resolve`) trên công việc giao cho chính `employee_id` của mình; công việc của nhân viên khác trả `403 FORBIDDEN` (**T07**). CORS mở `GET, POST, PATCH, PUT, DELETE, OPTIONS`.
 
-| Endpoint dự kiến | Mục đích | Tuần |
+| Endpoint | Quyền | Kết quả |
 | --- | --- | --- |
-| POST /api/service-orders và thao tác nhận/hoàn thành | Dịch vụ và ghi phí | 4 |
-| /api/housekeeping-tasks, /api/maintenance-tickets | Vận hành có kiểm tra phân công | 4 |
-| /api/reports/... | Sáu báo cáo cho admin | 5 |
-
-Đặt phòng theo loại và khoảng ngày: khách chọn loại phòng, server chọn và giữ phòng vật lý trong transaction. Giá được chụp tại lúc đặt. Khoảng ngày [check_in, check_out) cho phép nhận ngày khách trước trả. Check-in kiểm tra CLEAN và không BLOCKED; không coi phòng trống là phòng sạch.
-
-Chốt trong tuần 2: payload/response cho đặt một phòng, nâng cấp nhiều phòng/khách, một mã giảm giá; cơ chế đăng nhập; lỗi không tìm thấy/xung đột/ngày sai; công thức tiền và quyền đối tượng. Đây là việc phải làm, chưa được mô tả là đã có.
-
-Lỗi nghiệp vụ dự kiến: 404 không tìm thấy, 409 xung đột, 422 đầu vào sai; xác thực dùng 401/403 phù hợp. Chuẩn hóa body lỗi và test cùng UI. Dữ liệu tiền do backend tính chính xác; UI chỉ hiển thị giá trị đã xác nhận.
-
+| `GET /api/reservations?status?&guest_id?&limit=50&offset=0` | Nhân viên | 200 mảng `ReservationOut` (kèm `stay_id`, `folio_id`) |
+| `GET /api/services?category?&include_inactive=false&limit=100&offset=0` | Công khai | 200 mảng `ServiceCatalogOut` |
+| `GET /api/service-orders?stay_id?&stay_room_id?&status?&assigned_to?&limit=100&offset=0` | Đã đăng nhập | 200 mảng `ServiceOrderOut` (khách chỉ thấy đơn thuộc lượt ở của mình) |
+| `POST /api/service-orders` (`{stay_id, service_id, quantity, note?}` hoặc `{stay_room_id, items: [...]}`) | Khách chủ đơn hoặc nhân viên | 201 `ServiceOrderOut` (`PENDING`); 409 `FOLIO_CLOSED` nếu đã check-out |
+| `POST /api/service-orders/{id}/assign` `{assigned_to}` | Nhân viên (đổi người khác cần `ADMIN`/`RECEPTION`) | 200 `ServiceOrderOut`; 403 `FORBIDDEN`; 409 `ORDER_CLOSED` |
+| `POST /api/service-orders/{id}/claim` | Nhân viên | 200 `ServiceOrderOut` (`IN_PROGRESS`); 403 nếu đã giao người khác |
+| `POST /api/service-orders/{id}/complete` | Nhân viên được giao | 200 `ServiceOrderOut` (`COMPLETED`); khóa `folio FOR UPDATE` trước `service_order`, ghi `CHARGE` với `source_key='SOI:<item_id>'`, tự đồng bộ `DISCOUNT`; gọi lặp không sinh phí trùng (**T06**); 409 `FOLIO_CLOSED` (**T08**) / `ORDER_UNASSIGNED`; 403 nếu không phải người được giao |
+| `POST /api/service-orders/{id}/cancel` `{reason?}` | Nhân viên được giao / quản lý / khách (khi `PENDING`) | 200 `ServiceOrderOut` (`CANCELLED`); 409 nếu đã `COMPLETED` |
+| `GET /api/housekeeping-tasks?status?&room_id?&assigned_to?&limit=100&offset=0` | Nhân viên | 200 mảng `HousekeepingTaskOut` |
+| `POST /api/housekeeping-tasks` `{room_id, assigned_to?, scheduled_at?}` | Nhân viên | 201 `HousekeepingTaskOut` (`PENDING`) |
+| `POST /api/housekeeping-tasks/{id}/assign` · `/start` · `/complete` · `/cancel` | Nhân viên (theo phân công) | 200 `HousekeepingTaskOut`; `/complete` **chỉ** đổi `room.housekeeping_status = 'CLEAN'`, giữ nguyên `maintenance_status` |
+| `PATCH /api/rooms/{id}/housekeeping-status` `{housekeeping_status}` | Nhân viên | 200 `Room`; chỉ cập nhật `housekeeping_status` |
+| `GET /api/maintenance-tickets?status?&room_id?&assigned_to?&limit=100&offset=0` | Nhân viên | 200 mảng `MaintenanceTicketOut` |
+| `POST /api/maintenance-tickets` `{room_id, description, assigned_to?, maintenance_status?}` | Nhân viên | 201 `MaintenanceTicketOut` (`OPEN`); **chỉ** đổi `room.maintenance_status` (`OUT_OF_ORDER`/`MINOR_ISSUE`), giữ nguyên `housekeeping_status` |
+| `POST /api/maintenance-tickets/{id}/assign` · `/start` · `/resolve` · `/close` | Nhân viên (theo phân công) | 200 `MaintenanceTicketOut`; `/close` khôi phục `room.maintenance_status = 'OK'` khi không còn phiếu mở trên phòng đó |
+| `GET /api/reviews?stay_id?&limit=50&offset=0` | Công khai | 200 mảng `ReviewOut` |
+| `POST /api/reviews` `{stay_id, rating: 1..5, comment?}` | GUEST (thuộc lượt ở) | 201 `ReviewOut`; 409 `STAY_NOT_CHECKED_OUT` nếu chưa check-out hoặc `REVIEW_ALREADY_EXISTS` nếu đánh giá trùng |

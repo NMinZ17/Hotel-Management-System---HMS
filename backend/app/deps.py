@@ -9,7 +9,10 @@ from app.db import get_db
 from app.errors import forbidden, unauthorized
 from app.security import decode_token
 
-STAFF_ROLES = frozenset({"ADMIN", "RECEPTION", "STAFF"})
+STAFF_ROLES = frozenset(
+    {"ADMIN", "RECEPTION", "HOUSEKEEPING", "MAINTENANCE", "ACCOUNTANT", "STAFF"}
+)
+SUPERVISOR_ROLES = frozenset({"ADMIN", "RECEPTION", "MANAGER"})
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -26,6 +29,14 @@ class CurrentUser:
     @property
     def is_staff(self) -> bool:
         return bool(self.roles & STAFF_ROLES)
+
+    @property
+    def is_supervisor(self) -> bool:
+        return bool(self.roles & SUPERVISOR_ROLES)
+
+    @property
+    def is_admin(self) -> bool:
+        return "ADMIN" in self.roles
 
 
 USER_SQL = """
@@ -79,11 +90,17 @@ def current_user(
 
 def require_guest(user: CurrentUser = Depends(current_user)) -> CurrentUser:
     if "GUEST" not in user.roles or user.guest_id is None:
-        raise forbidden("Chỉ tài khoản khách mới đặt hoặc hủy phòng của mình.")
+        raise forbidden("Chỉ tài khoản khách mới thực hiện được thao tác này.")
     return user
 
 
 def require_staff(user: CurrentUser = Depends(current_user)) -> CurrentUser:
     if not user.is_staff or user.employee_id is None:
         raise forbidden("Chỉ nhân viên được phân quyền mới thực hiện được thao tác này.")
+    return user
+
+
+def require_admin(user: CurrentUser = Depends(current_user)) -> CurrentUser:
+    if not user.is_admin:
+        raise forbidden("Chỉ quản trị viên (ADMIN) mới có quyền truy cập chức năng này.")
     return user
