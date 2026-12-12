@@ -451,6 +451,16 @@ export default function ReportsPage() {
                 <p className="panel-subtitle">
                   Thống kê số đêm phòng đã bán trên tổng số đêm phòng đang hoạt động.
                 </p>
+                <p
+                  style={{
+                    margin: '6px 0 0',
+                    fontSize: '0.84rem',
+                    color: '#2B6A7A',
+                    fontWeight: 500,
+                  }}
+                >
+                  Lưu ý: Công suất phòng được tính theo từng đêm lưu trú thực tế, nên mốc thời gian ghi nhận có thể khác với ngày phát hành hóa đơn ở báo cáo doanh thu.
+                </p>
               </div>
               <Tag tone={r01 ? 'success' : 'neutral'}>
                 {r01 ? 'Đã cập nhật' : 'Chưa có dữ liệu'}
@@ -523,6 +533,16 @@ export default function ReportsPage() {
                 </h2>
                 <p className="panel-subtitle">
                   Tổng hợp doanh thu tiền phòng, dịch vụ, thuế và chỉ số giá bình quân theo hóa đơn phát hành.
+                </p>
+                <p
+                  style={{
+                    margin: '6px 0 0',
+                    fontSize: '0.84rem',
+                    color: '#2B6A7A',
+                    fontWeight: 500,
+                  }}
+                >
+                  Lưu ý: Doanh thu được tổng hợp theo thời điểm xuất hóa đơn, khác với mốc tính theo đêm ở của báo cáo công suất phòng.
                 </p>
               </div>
               <Tag tone={r02 ? 'success' : 'neutral'}>
@@ -611,6 +631,16 @@ export default function ReportsPage() {
                 </h2>
                 <p className="panel-subtitle">
                   Theo dõi tiền thực thu theo hình thức thanh toán, công nợ phải thu và chi phí phòng đang lưu trú.
+                </p>
+                <p
+                  style={{
+                    margin: '6px 0 0',
+                    fontSize: '0.84rem',
+                    color: '#2B6A7A',
+                    fontWeight: 500,
+                  }}
+                >
+                  Lưu ý: Báo cáo này phản ánh dòng tiền thực thu qua tiền mặt, chuyển khoản và công nợ phải thu, không phản ánh công suất phòng đang có khách ở.
                 </p>
               </div>
               <Tag tone={r03 ? 'success' : 'neutral'}>

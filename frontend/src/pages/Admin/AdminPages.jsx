@@ -27,7 +27,8 @@ export const ADMIN_PAGES = {
 };
 
 export default function AdminApp() {
-  const [page, setPage] = useState('dashboard');
+  const pathSegment = window.location.pathname.replace(/^\/admin\/?/i, '').split('/')[0];
+  const [page, setPage] = useState(ADMIN_PAGES[pathSegment] ? pathSegment : 'dashboard');
   const Page = ADMIN_PAGES[page] ?? AdminDashboard;
 
   useEffect(() => {
