@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { roomApi } from '../../../lib/api';
 import StaffPageHead from '../common/StaffPageHead';
 import StaffDataTable from '../common/StaffDataTable';
+<<<<<<< HEAD
+=======
 import StaffStatusTag from '../common/StaffStatusTag';
+>>>>>>> origin/merge
 
 export default function StaffRoomsPage() {
   const [rooms, setRooms] = useState([]);
@@ -60,6 +63,11 @@ export default function StaffRoomsPage() {
         : '-',
     },
     {
+<<<<<<< HEAD
+      key: 'status',
+      label: 'Trạng thái',
+      render: (room) => room.status || 'Chưa có dữ liệu',
+=======
       key: 'housekeeping_status',
       label: 'Vệ sinh',
       render: (room) => <StaffStatusTag status={room.housekeeping_status} />,
@@ -68,6 +76,7 @@ export default function StaffRoomsPage() {
       key: 'maintenance_status',
       label: 'Bảo trì',
       render: (room) => <StaffStatusTag status={room.maintenance_status} />,
+>>>>>>> origin/merge
     },
   ];
 
