@@ -145,6 +145,23 @@ export const invoiceApi = {
   recordPayment: (invoiceId, payload) => apiClient.post(`/api/invoices/${invoiceId}/payments`, payload),
 };
 
+export const receptionApi = {
+  searchReservations: (params) => apiClient.get('/api/reservations', { params }),
+  getReservationDetail: (id) => apiClient.get(`/api/reservations/${id}`),
+  checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
+};
+
+export const serviceApi = {
+  getCatalog: () => apiClient.get('/api/services'),
+  getOrders: (params) => apiClient.get('/api/service-orders', { params }),
+  createOrder: (payload) => apiClient.post('/api/service-orders', payload),
+};
+
+export const reviewApi = {
+  getByStay: (stayId) => apiClient.get('/api/reviews', { params: { stay_id: stayId } }),
+  create: (payload) => apiClient.post('/api/reviews', payload),
+};
+
 // 5. API Dịch vụ bổ sung (Tuần 4)
 export const serviceOrderApi = {
   list: (params) => apiClient.get('/api/service-orders', { params }),
@@ -190,5 +207,3 @@ export const reportApi = {
 };
 
 export default apiClient;
-
-// HMS-W3-THU: synced W3 API endpoints
