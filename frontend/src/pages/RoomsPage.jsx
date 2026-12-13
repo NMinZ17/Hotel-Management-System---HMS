@@ -29,6 +29,7 @@ export default function RoomsPage() {
 
   // Phân trang & Modal
   const [currentPage, setCurrentPage] = useState(1);
+  const [availableTypeIds, setAvailableTypeIds] = useState(null);
   const [detailRoom, setDetailRoom] = useState(null);
 
   useEffect(() => {

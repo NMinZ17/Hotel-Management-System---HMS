@@ -6,6 +6,7 @@ import StaffDataTable from '../common/StaffDataTable';
 import StaffStatusTag from '../common/StaffStatusTag';
 import { getSeparatedRoomStatuses } from '../common/staffHelpers';
 
+
 export default function StaffRoomsPage() {
   const [rooms, setRooms] = useState([]);
   const [loading, setLoading] = useState(true);

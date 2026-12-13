@@ -173,17 +173,25 @@
 
 .staff-status-clean,
 .staff-status-available,
+<<<<<<< HEAD
+.staff-status-confirmed {
+=======
 .staff-status-confirmed,
 .staff-status-completed,
 .staff-status-ok {
+>>>>>>> origin/merge
   background: #E3F1E9;
   color: #28734B;
 }
 
 .staff-status-dirty,
 .staff-status-pending,
+<<<<<<< HEAD
+.staff-status-cleaning {
+=======
 .staff-status-cleaning,
 .staff-status-in_progress {
+>>>>>>> origin/merge
   background: #F5EDDA;
   color: #8A682B;
 }
@@ -194,6 +202,8 @@
   color: #A34E48;
 }
 
+<<<<<<< HEAD
+=======
 .staff-notice--info {
   margin-bottom: 20px;
   border-left: 4px solid #2B6B7A;
@@ -246,6 +256,7 @@
   color: #FFFFFF;
 }
 
+>>>>>>> origin/merge
 /* ===== STAFF DASHBOARD ===== */
 
 .staff-dashboard {
