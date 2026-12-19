@@ -2,8 +2,33 @@ import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { reservationApi } from '../lib/api';
 
+const PAGE_SIZE = 10;
+
+// Backend trả ReservationOut: reservation_id, rooms[{check_in_date, check_out_date, ...}], total_price, discount_code, note.
+// Chuyển về dạng phẳng mà bảng/chi tiết bên dưới đang dùng.
+function normalizeReservation(raw) {
+  if (!raw) return raw;
+  const rooms = Array.isArray(raw.rooms) ? raw.rooms.filter((r) => !r.is_cancelled) : [];
+  const allRooms = Array.isArray(raw.rooms) ? raw.rooms : [];
+  const lines = rooms.length > 0 ? rooms : allRooms;
+  const checkIns = lines.map((r) => r.check_in_date).filter(Boolean).sort();
+  const checkOuts = lines.map((r) => r.check_out_date).filter(Boolean).sort();
+  return {
+    ...raw,
+    id: raw.reservation_id ?? raw.id,
+    room_number: lines.map((r) => r.room_number || r.room_id).join(', ') || raw.room_number,
+    check_in: checkIns[0] ?? raw.check_in,
+    check_out: checkOuts[checkOuts.length - 1] ?? raw.check_out,
+    guests_count: lines.reduce((sum, r) => sum + (r.adults || 0) + (r.children || 0), 0) || raw.guests_count,
+    promo_code: raw.discount_code ?? raw.promo_code,
+    total_amount: raw.total_price ?? raw.total_amount,
+    special_requests: raw.note ?? raw.special_requests,
+  };
+}
+
 export default function MyReservationsPage() {
   const [reservations, setReservations] = useState([]);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [pageError, setPageError] = useState('');
   const [actionNotice, setActionNotice] = useState({ type: '', text: '' });
@@ -30,7 +55,8 @@ export default function MyReservationsPage() {
     try {
       const res = await reservationApi.getMyReservations();
       const list = Array.isArray(res.data) ? res.data : res.data?.items || [];
-      setReservations(list);
+      setReservations(list.map(normalizeReservation));
+      setPage(1);
     } catch (err) {
       setPageError(err.message || 'Không thể tải danh sách đơn đặt phòng.');
     } finally {
@@ -49,7 +75,7 @@ export default function MyReservationsPage() {
     setLoadingDetailId(reservationId);
     try {
       const res = await reservationApi.getById(reservationId);
-      setSelectedDetail(res.data);
+      setSelectedDetail(normalizeReservation(res.data));
     } catch (err) {
       setSelectedDetail(null);
       setActionNotice({
@@ -71,7 +97,7 @@ export default function MyReservationsPage() {
 
     try {
       const res = await reservationApi.cancel(cancelingTarget.id, cancelReason.trim());
-      const updatedOrder = res.data;
+      const updatedOrder = normalizeReservation(res.data);
 
       setReservations((prev) =>
         prev.map((item) =>
@@ -109,6 +135,10 @@ export default function MyReservationsPage() {
     const normalized = String(status).toLowerCase();
     return !['cancelled', 'checked_out', 'completed'].includes(normalized);
   };
+
+  const totalPages = Math.max(1, Math.ceil(reservations.length / PAGE_SIZE));
+  const currentPage = Math.min(page, totalPages);
+  const pagedReservations = reservations.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
 
   if (!isAuthenticated) {
     return (
@@ -186,7 +216,7 @@ export default function MyReservationsPage() {
               </tr>
             </thead>
             <tbody>
-              {reservations.map((item) => (
+              {pagedReservations.map((item) => (
                 <tr key={item.id} style={{ borderBottom: '1px solid #dee2e6' }}>
                   <td style={{ padding: 10 }}><strong>#{item.id}</strong></td>
                   <td style={{ padding: 10 }}>{item.room_number || item.room?.room_number || item.room_id}</td>
@@ -242,6 +272,19 @@ export default function MyReservationsPage() {
               ))}
             </tbody>
           </table>
+          {totalPages > 1 && (
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'flex-end', marginTop: 12 }}>
+              <span>
+                Trang {currentPage}/{totalPages} • {reservations.length} đơn
+              </span>
+              <button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
+                Trước
+              </button>
+              <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
+                Sau
+              </button>
+            </div>
+          )}
         </div>
       )}
 
