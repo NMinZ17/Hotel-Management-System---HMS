@@ -10,13 +10,20 @@ router = APIRouter(prefix="/api", tags=["rooms"])
 ROOMS_SQL = """
     SELECT r.room_id, r.room_number, r.room_type_id, r.floor,
            r.housekeeping_status, r.maintenance_status,
-           rt.name, rt.max_guests, rt.base_price
+           rt.name, rt.max_guests, rt.base_price,
+           COALESCE(
+               array_agg(a.name ORDER BY a.name) FILTER (WHERE a.name IS NOT NULL),
+               '{}'
+           ) AS amenities
     FROM room AS r
     JOIN room_type AS rt ON rt.room_type_id = r.room_type_id
+    LEFT JOIN room_amenity AS ra ON ra.room_id = r.room_id
+    LEFT JOIN amenity AS a ON a.amenity_id = ra.amenity_id
     WHERE r.is_active = %(is_active)s
       AND rt.is_active = %(is_active)s
       AND (%(room_type_id)s::bigint IS NULL
            OR r.room_type_id = %(room_type_id)s)
+    GROUP BY r.room_id, rt.room_type_id
     ORDER BY r.room_number, r.room_id
     LIMIT %(limit)s OFFSET %(offset)s
 """
@@ -52,6 +59,7 @@ def list_rooms(
             room_number=row["room_number"],
             room_type_id=row["room_type_id"],
             floor=row["floor"],
+            amenities=list(row["amenities"] or []),
             housekeeping_status=row["housekeeping_status"],
             maintenance_status=row["maintenance_status"],
             room_type={
