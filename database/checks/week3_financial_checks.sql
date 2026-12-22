@@ -239,25 +239,33 @@ active_rooms AS (
       AND (params.filter_room_type_id IS NULL
            OR r.room_type_id = params.filter_room_type_id)
 ),
+valid_bookings AS (
+    SELECT
+        rr.room_id,
+        rr.check_in_date,
+        rr.check_out_date
+    FROM reservation_room rr
+    JOIN reservation res
+      ON res.reservation_id = rr.reservation_id
+    CROSS JOIN params p
+    WHERE rr.is_cancelled = FALSE
+      AND res.status IN ('CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT')
+      AND rr.check_in_date  < p.to_date
+      AND rr.check_out_date > p.from_date
+),
 occupied AS (
     SELECT
         ar.room_type_id,
         COALESCE(SUM(
             GREATEST(0,
-                LEAST(rr.check_out_date, p.to_date)
-                - GREATEST(rr.check_in_date, p.from_date)
+                LEAST(vb.check_out_date, p.to_date)
+                - GREATEST(vb.check_in_date, p.from_date)
             )
         ), 0) AS occupied_nights
     FROM active_rooms ar
     CROSS JOIN params p
-    LEFT JOIN reservation_room rr
-        ON rr.room_id = ar.room_id
-       AND rr.is_cancelled = FALSE
-       AND rr.check_in_date  < p.to_date
-       AND rr.check_out_date > p.from_date
-    LEFT JOIN reservation res
-        ON res.reservation_id = rr.reservation_id
-       AND res.status IN ('CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT')
+    LEFT JOIN valid_bookings vb
+        ON vb.room_id = ar.room_id
     GROUP BY ar.room_type_id
 )
 SELECT
