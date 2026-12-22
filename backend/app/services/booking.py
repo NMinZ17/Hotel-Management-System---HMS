@@ -497,7 +497,9 @@ def get_reservation(connection, reservation_id: int, user: CurrentUser) -> dict:
     return fetch_reservations(connection, [reservation_id])[0]
 
 
-def cancel_reservation(connection, reservation_id: int, user: CurrentUser) -> dict:
+def cancel_reservation(
+    connection, reservation_id: int, user: CurrentUser, reason: str | None = None
+) -> dict:
     """Idempotent: cancelling twice leaves the first cancellation untouched."""
     connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
     head = _owned_head(connection, reservation_id, user, lock=True)
@@ -521,5 +523,7 @@ def cancel_reservation(connection, reservation_id: int, user: CurrentUser) -> di
         "UPDATE reservation_room SET is_cancelled = TRUE WHERE reservation_id = %s",
         (reservation_id,),
     )
-    audit(connection, user.user_id, reservation_id, "RESERVATION_CANCELLED", {})
+    cleaned_reason = reason.strip() if reason and reason.strip() else None
+    details = {"reason": cleaned_reason} if cleaned_reason else {}
+    audit(connection, user.user_id, reservation_id, "RESERVATION_CANCELLED", details)
     return fetch_reservations(connection, [reservation_id])[0]

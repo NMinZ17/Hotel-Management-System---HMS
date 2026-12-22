@@ -8,9 +8,9 @@ Base URL khi phát triển: `http://127.0.0.1:8000`. Các route đã bao gồm t
 
 `GET /` chuyển hướng `307` đến `/docs` để mở Swagger UI.
 
-### GET /api/health
+### GET /api/health (và alias GET /api/v1/health)
 
-Trả `200 OK` khi tiến trình API xử lý được request:
+Trả `200 OK` khi tiến trình API xử lý được request (cả hai đường dẫn `/api/health` và `/api/v1/health` trả cùng payload để phục vụ kiểm tra trực tiếp lẫn qua NGINX reverse proxy trên VM1):
 
 ```json
 {"status":"ok","service":"hms-api"}
@@ -97,7 +97,7 @@ Token: gửi header `Authorization: Bearer <access_token>`. Vai trò theo seed: 
 | `POST /api/reservations` (1 phòng: `{room_type_id, check_in, check_out, adults, children=0, ...}` hoặc nhiều phòng: `{rooms: [...], companion_guest_ids?, discount_code?, note?}`) | GUEST | 201 `ReservationOut`; 404 `ROOM_TYPE_NOT_FOUND`/`GUEST_NOT_FOUND`/`DISCOUNT_NOT_FOUND`; 409 `NO_ROOM_AVAILABLE`; 422 `INVALID_DATES`/`INVALID_GUESTS`/`INVALID_DISCOUNT`; 403 tài khoản nhân viên |
 | `GET /api/reservations/mine` | GUEST | 200 mảng `ReservationOut` |
 | `GET /api/reservations/{id}` | Chủ đơn hoặc nhân viên | 200; 404 `RESERVATION_NOT_FOUND` (kể cả đơn của người khác) |
-| `POST /api/reservations/{id}/cancel` | Chủ đơn hoặc nhân viên | 200 `ReservationOut`; hủy lặp trả lại đơn đã hủy, không đổi `cancelled_at`; 409 nếu đã check-in |
+| `POST /api/reservations/{id}/cancel` `{reason?}` | Chủ đơn hoặc nhân viên | 200 `ReservationOut`; ghi `reason` (nếu có) vào `audit_event`; hủy lặp trả lại đơn đã hủy, không đổi `cancelled_at`; 409 nếu đã check-in |
 
 Quy tắc: khoảng ngày `[check_in, check_out)`, không ở quá khứ (giờ UTC+7), tối đa 30 đêm; `adults ≥ 1` và `adults + children ≤ max_guests`. Server khóa phòng ứng viên theo thứ tự `room_id` tăng dần (tránh deadlock khi đặt nhiều phòng) và chọn phòng vật lý còn trống nguyên tử — thiếu bất kỳ dòng phòng nào sẽ rollback toàn bộ đơn (`409`). Giá đêm được chụp vào `reservation_room.nightly_price`; `line_total = nightly_price × nights`, `subtotal` cộng các dòng chưa hủy, `total_price = subtotal − discount_amount`. Hủy cập nhật `reservation.status = CANCELLED`, `cancelled_at` và `reservation_room.is_cancelled`, giữ nguyên lịch sử và ghi `audit_event`. Tiền là chuỗi thập phân.
 
@@ -112,7 +112,7 @@ Các thao tác nghiệp vụ ghi nhận yêu cầu tài khoản nhân viên (`AD
 | `GET /api/folios/{id}` | Nhân viên hoặc chủ đơn | 200 `FolioOut` (danh sách `items`, `subtotal`, `discount_total`, `tax_amount`, `gross_total`, `paid_total`, `balance_due`, `invoice`); 404 `FOLIO_NOT_FOUND` |
 | `POST /api/folios/{id}/invoices` | Nhân viên | 200 `InvoiceOut` (mã `INV-YYYYMM-NNNN`, gọi lặp trả lại hóa đơn hiện hành, tự cập nhật khi folio `OPEN` có thêm phí mới); 404 `FOLIO_NOT_FOUND`; 409 `FOLIO_VOID` / `INVOICE_OVERPAID` |
 | `GET /api/invoices/{id}` | Nhân viên hoặc chủ đơn | 200 `InvoiceOut` kèm `payments`; 404 `INVOICE_NOT_FOUND` |
-| `POST /api/invoices/{id}/payments` `{amount>0, method: "CASH"\|"TRANSFER", transaction_ref?}` | Nhân viên | 200 `{payment, invoice, idempotent_replay}`; lặp cùng `transaction_ref` + `invoice_id` + `amount` + `method` trả lại giao dịch cũ (`idempotent_replay=true`); 409 `OVERPAYMENT` / `INVOICE_ALREADY_PAID` / `DUPLICATE_TRANSACTION_REF` / `INVOICE_VOID` |
+| `POST /api/invoices/{id}/payments` `{amount>0, method: "CASH"\|"TRANSFER"\|"CARD"\|"EWALLET", transaction_ref?}` | Nhân viên | 200 `{payment, invoice, idempotent_replay}`; lặp cùng `transaction_ref` + `invoice_id` + `amount` + `method` trả lại giao dịch cũ (`idempotent_replay=true`); 409 `OVERPAYMENT` / `INVOICE_ALREADY_PAID` / `DUPLICATE_TRANSACTION_REF` / `INVOICE_VOID` |
 | `POST /api/stays/{id}/check-out` | Nhân viên | 200 `StayOut` (gồm `housekeeping_task_ids`); đóng `folio` (`CLOSED`), cập nhật `stay` & `reservation` (`CHECKED_OUT`), chuyển phòng `housekeeping_status=DIRTY` (giữ nguyên `maintenance_status`), tạo `housekeeping_task` `PENDING`; gọi lặp trả lại lượt ở đã chốt; 409 `PAYMENT_REQUIRED` / `INVOICE_STALE` / `OPEN_SERVICE_ORDERS` |
 
 Công thức tài chính (khớp `database/seeds/06_financial_fixture.sql` và ràng buộc `V002`):

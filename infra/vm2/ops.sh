@@ -13,8 +13,10 @@ API_BASE="${HMS_API_BASE:-http://127.0.0.1:8000}"
 cmd="${1:-status}"
 
 check_health() {
-  echo "[HMS-VM2] Probing ${API_BASE}/api/health ..."
+  echo "[HMS-VM2] Probing ${API_BASE}/api/health and ${API_BASE}/api/v1/health ..."
   curl -fsS "${API_BASE}/api/health"
+  echo ""
+  curl -fsS "${API_BASE}/api/v1/health"
   echo ""
   echo "[HMS-VM2] Probing ${API_BASE}/api/rooms?limit=1 (verifies VM2 -> VM3 PostgreSQL) ..."
   curl -fsS "${API_BASE}/api/rooms?limit=1"

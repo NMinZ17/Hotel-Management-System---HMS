@@ -79,6 +79,27 @@ def start_local_postgres(connection_options):
             "hoặc thêm thư mục đó vào PATH."
         )
 
+    pid_file = data_dir / "postmaster.pid"
+    if pid_file.is_file():
+        try:
+            pid = int(pid_file.read_text().splitlines()[0].strip())
+            if os.name == "nt":
+                import ctypes
+                kernel32 = ctypes.windll.kernel32
+                SYNCHRONIZE = 0x00100000
+                process = kernel32.OpenProcess(SYNCHRONIZE, False, pid)
+                if not process:
+                    pid_file.unlink(missing_ok=True)
+                else:
+                    kernel32.CloseHandle(process)
+            else:
+                try:
+                    os.kill(pid, 0)
+                except OSError:
+                    pid_file.unlink(missing_ok=True)
+        except Exception:
+            pass
+
     child_options = {
         "capture_output": True,
         "text": True,
@@ -108,7 +129,9 @@ def start_local_postgres(connection_options):
                 "-t", "30", "-w", "start",
             ],
             timeout=35,
-            **child_options,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
         if result.returncode != 0:
             raise StartupError(
@@ -125,7 +148,8 @@ def start_local_postgres(connection_options):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--check", action="store_true", help="Kiểm tra DB rồi thoát.")
+    parser.add_argument("--check", action="store_true", help="Kiểm tra DB và cấu hình rồi thoát.")
+    parser.add_argument("--host", default="127.0.0.1", help="Địa chỉ lắng nghe (mặc định 127.0.0.1).")
     parser.add_argument("--port", type=port_number, default=8000, help="Cổng API (8000).")
     args = parser.parse_args()
     os.chdir(BACKEND_DIR)
@@ -156,6 +180,15 @@ def main():
         print("Chưa cấu hình DATABASE_URL trong backend/.env.", file=sys.stderr)
         return 1
 
+    auth_secret = os.environ.get("AUTH_SECRET", "").strip()
+    if not auth_secret or auth_secret == "CHANGE_ME_TO_A_LONG_RANDOM_STRING":
+        print(
+            "Chưa cấu hình AUTH_SECRET hợp lệ trong backend/.env. Sinh khóa bằng:\n"
+            '  python -c "import secrets; print(secrets.token_urlsafe(48))"',
+            file=sys.stderr,
+        )
+        return 1
+
     try:
         start_local_postgres(conninfo_to_dict(database_url))
         with psycopg.connect(database_url, connect_timeout=5) as connection:
@@ -184,12 +217,12 @@ def main():
     if args.check:
         return 0
 
-    print(f"API: http://127.0.0.1:{args.port} — nhấn Ctrl+C để dừng.", flush=True)
+    print(f"API: http://{args.host}:{args.port} — nhấn Ctrl+C để dừng.", flush=True)
     try:
         return subprocess.call(
             [
                 sys.executable, "-m", "uvicorn", "app.main:app", "--reload",
-                "--host", "127.0.0.1", "--port", str(args.port),
+                "--host", args.host, "--port", str(args.port),
             ]
         )
     except KeyboardInterrupt:

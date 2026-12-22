@@ -1,11 +1,16 @@
 from datetime import date
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Body, Depends, Query, Request
 
 from app.db import get_db, get_tx
 from app.deps import CurrentUser, current_user, require_guest, require_staff
-from app.schemas import AvailabilityItem, ReservationOut, ReservationRequest
+from app.schemas import (
+    AvailabilityItem,
+    CancelOrderRequest,
+    ReservationOut,
+    ReservationRequest,
+)
 from app.services import booking
 
 router = APIRouter(prefix="/api", tags=["reservations"])
@@ -95,7 +100,15 @@ def reservation_detail(
     summary="Hủy đơn của mình; hủy lặp trả lại trạng thái đã hủy",
 )
 def cancel_reservation(
-    reservation_id: int, request: Request, user: CurrentUser = Depends(current_user)
+    reservation_id: int,
+    request: Request,
+    body: Annotated[CancelOrderRequest | None, Body()] = None,
+    user: CurrentUser = Depends(current_user),
 ):
     with get_tx(request) as connection:
-        return booking.cancel_reservation(connection, reservation_id, user)
+        return booking.cancel_reservation(
+            connection,
+            reservation_id,
+            user,
+            reason=body.reason if body else None,
+        )

@@ -208,7 +208,7 @@ class FolioItemOut(BaseModel):
 
 class PaymentRequest(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=14, decimal_places=2)
-    method: Literal["CASH", "TRANSFER"]
+    method: Literal["CASH", "TRANSFER", "CARD", "EWALLET"]
     transaction_ref: str | None = Field(default=None, max_length=80)
 
     @model_validator(mode="after")
