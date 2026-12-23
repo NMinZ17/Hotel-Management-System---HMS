@@ -5,6 +5,7 @@ import './StaffLayout.css';
 
 const menuItems = [
   { path: '/staff', label: 'Tổng quan', end: true, icon: '⌂' },
+  { path: '/staff/reception', label: 'Lễ tân', icon: '🛎' },
   { path: '/staff/rooms', label: 'Danh sách phòng', icon: '▣' },
   { path: '/staff/guests', label: 'Khách hàng', icon: '♙' },
   { path: '/staff/bookings', label: 'Đặt phòng', icon: '▦' },

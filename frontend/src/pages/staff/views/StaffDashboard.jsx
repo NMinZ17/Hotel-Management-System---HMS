@@ -150,6 +150,9 @@ export default function StaffDashboard() {
   ];
 
   const statusItems = [
+    { label: 'Còn trống', value: roomStats.available, color: 'available' },
+    { label: 'Đang sử dụng', value: roomStats.occupied, color: 'occupied' },
+    { label: 'Bảo trì', value: roomStats.maintenance, color: 'maintenance' },
     { label: 'Sạch & sẵn sàng (CLEAN/INSPECTED)', value: roomStats.readyClean, color: 'available' },
     { label: 'Chờ dọn (DIRTY)', value: roomStats.dirty, color: 'occupied' },
     { label: 'Bảo trì / Ngừng phục vụ', value: roomStats.maintenance, color: 'maintenance' },

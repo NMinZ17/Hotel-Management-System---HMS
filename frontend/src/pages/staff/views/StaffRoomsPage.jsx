@@ -26,7 +26,7 @@ export default function StaffRoomsPage() {
         if (active) setRooms(list);
       })
       .catch((err) => {
-        if (active) setError(err.message || 'Không tải được danh sách phòng.');
+        if (active) setError(err?.message || 'Không thể tải danh sách phòng.');
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -57,16 +57,6 @@ export default function StaffRoomsPage() {
   const columns = [
     { key: 'room_number', label: 'Số phòng', render: (room) => <strong>{room.room_number}</strong> },
     { key: 'floor', label: 'Tầng' },
-    {
-      key: 'room_type',
-      label: 'Loại phòng',
-      render: (room) => room.room_type?.name || 'Chưa có thông tin',
-    },
-    {
-      key: 'max_guests',
-      label: 'Sức chứa',
-      render: (room) => room.room_type?.max_guests ?? '-',
-    },
     {
       key: 'base_price',
       label: 'Giá cơ bản',
@@ -111,9 +101,10 @@ export default function StaffRoomsPage() {
 
       <div className="staff-toolbar">
         <input
+          type="text"
+          placeholder="Tìm theo số phòng..."
           value={keyword}
           onChange={(e) => setKeyword(e.target.value)}
-          placeholder="Tìm số phòng..."
         />
 
         <select value={floor} onChange={(e) => setFloor(e.target.value)}>
@@ -142,10 +133,9 @@ export default function StaffRoomsPage() {
 
       <StaffDataTable
         columns={columns}
-        data={filteredRooms}
+        rows={filteredRooms}
         loading={loading}
         error={error}
-        rowKey="room_id"
         emptyText="Không tìm thấy phòng phù hợp."
       />
     </div>
