@@ -220,15 +220,7 @@ export default function MyFolioPage() {
           type="button"
           onClick={loadData}
           disabled={loading}
-          style={{
-            padding: '8px 16px',
-            backgroundColor: '#2563eb',
-            color: '#ffffff',
-            border: 'none',
-            borderRadius: 6,
-            fontWeight: 600,
-            cursor: loading ? 'not-allowed' : 'pointer',
-          }}
+          className="btn-primary-gold"
         >
           {loading ? 'Đang tải...' : 'Làm mới'}
         </button>

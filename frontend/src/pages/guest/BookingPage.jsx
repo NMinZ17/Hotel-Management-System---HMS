@@ -328,17 +328,8 @@ export default function BookingPage() {
           <button
             type="submit"
             disabled={loadingRooms}
-            style={{
-              width: '100%',
-              padding: '10px 16px',
-              backgroundColor: loadingRooms ? '#93c5fd' : '#1d4ed8',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 6,
-              fontWeight: 600,
-              fontSize: 14,
-              cursor: loadingRooms ? 'not-allowed' : 'pointer',
-            }}
+            className="btn-primary-gold"
+            style={{ width: '100%' }}
           >
             {loadingRooms ? 'Đang tìm...' : 'Tìm phòng trống'}
           </button>
