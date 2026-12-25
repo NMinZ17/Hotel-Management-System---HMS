@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
 
 export default function LoginPage() {
   const navigate = useNavigate();
-  const [mode, setMode] = useState('login'); // 'login' | 'register'
+  const [mode, setMode] = useState('login');
   const [currentUser, setCurrentUser] = useState(null);
+  const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
     full_name: '',
@@ -50,8 +51,7 @@ export default function LoginPage() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (submitting) return; // Chặn gửi lặp
-
+    if (submitting) return;
     setErrorMsg('');
     setSuccessMsg('');
 
@@ -70,14 +70,12 @@ export default function LoginPage() {
         });
         const { access_token, token, user } = res.data;
         const authToken = access_token || token;
-
         if (authToken) localStorage.setItem('token', authToken);
         const userInfo = user || { email: formData.email.trim() };
         localStorage.setItem('user', JSON.stringify(userInfo));
         setCurrentUser(userInfo);
-
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
-        setTimeout(() => navigate('/booking'), 800);
+        setTimeout(() => navigate('/rooms'), 700);
       } else {
         await authApi.register({
           full_name: formData.full_name.trim(),
@@ -104,189 +102,225 @@ export default function LoginPage() {
     setErrorMsg('');
   };
 
+  const inputStyle = {
+    width: '100%',
+    padding: '10px 12px',
+    border: '1px solid var(--hotel-input-border)',
+    borderRadius: 4,
+    fontSize: 14,
+    backgroundColor: 'var(--hotel-input-bg)',
+    color: 'var(--hotel-input-text)',
+  };
+
   return (
-    <div style={{ color: '#0f172a', maxWidth: 460, margin: '32px auto', padding: 24, border: '1px solid #ddd', borderRadius: 8 }}>
-      <h1 style={{ marginTop: 0 }}>
-        {mode === 'login' ? 'Đăng nhập hệ thống' : 'Đăng ký tài khoản khách'}
-      </h1>
-
-      {/* Hiển thị trạng thái đăng nhập hiện tại */}
-      {currentUser && (
-        <div
-          style={{
-            color: '#0f172a',
-            padding: 12,
-            marginBottom: 16,
-            backgroundColor: '#e8f5e9',
-            border: '1px solid #a5d6a7',
-            borderRadius: 6,
-            display: 'flex',
-            justifyContent: 'space-between',
-            alignItems: 'center',
-          }}
-        >
-          <span>
-            Đang đăng nhập: <strong>{currentUser.full_name || currentUser.email}</strong>
-          </span>
-          <button type="button" onClick={handleLogout} style={{ padding: '4px 10px', cursor: 'pointer' }}>
-            Đăng xuất
-          </button>
-        </div>
-      )}
-
-      {/* Notification lỗi / thành công */}
-      {errorMsg && (
-        <div role="alert" style={{ padding: 12, marginBottom: 16, background: '#ffebee', color: '#c62828', borderRadius: 6 }}>
-          <strong>Lỗi:</strong> {errorMsg}
-        </div>
-      )}
-      {successMsg && (
-        <div role="status" style={{ padding: 12, marginBottom: 16, background: '#e8f5e9', color: '#2e7d32', borderRadius: 6 }}>
-          <strong>Thành công:</strong> {successMsg}
-        </div>
-      )}
-
-      <form onSubmit={handleSubmit} noValidate>
-        {mode === 'register' && (
-          <>
-            <div style={{ marginBottom: 12 }}>
-              <label htmlFor="full_name" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                Họ và tên <span style={{ color: 'red' }}>*</span>
-              </label>
-              <input
-                id="full_name"
-                name="full_name"
-                type="text"
-                value={formData.full_name}
-                onChange={handleChange}
-                disabled={submitting}
-                placeholder="Nguyễn Văn A"
-                style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-              />
+    <div
+      style={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'linear-gradient(135deg, #0f1115 0%, #1c2029 100%)',
+        padding: 20,
+      }}
+    >
+      <div
+        style={{
+          width: '100%',
+          maxWidth: 440,
+          backgroundColor: 'var(--hotel-surface)',
+          color: 'var(--hotel-text)',
+          border: '1px solid var(--hotel-border)',
+          borderRadius: 8,
+          padding: '36px 32px',
+          boxShadow: '0 20px 50px rgba(0,0,0,0.4)',
+          borderTop: '4px solid var(--hotel-gold)',
+        }}
+      >
+        <div style={{ textAlign: 'center', marginBottom: 24 }}>
+          <Link to="/rooms" style={{ textDecoration: 'none' }}>
+            <div
+              style={{
+                display: 'inline-block',
+                border: '1.5px solid var(--hotel-gold)',
+                color: 'var(--hotel-gold)',
+                padding: '4px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: 1.5,
+                marginBottom: 8,
+              }}
+            >
+              HMS
             </div>
-
-            <div style={{ marginBottom: 12 }}>
-              <label htmlFor="phone" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-                Số điện thoại
-              </label>
-              <input
-                id="phone"
-                name="phone"
-                type="tel"
-                value={formData.phone}
-                onChange={handleChange}
-                disabled={submitting}
-                placeholder="0912345678"
-                style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-              />
-            </div>
-          </>
-        )}
-
-        <div style={{ marginBottom: 12 }}>
-          <label htmlFor="email" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-            Email <span style={{ color: 'red' }}>*</span>
-          </label>
-          <input
-            id="email"
-            name="email"
-            type="email"
-            value={formData.email}
-            onChange={handleChange}
-            disabled={submitting}
-            placeholder="khachhang@example.com"
-            style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-          />
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, margin: 0, color: 'var(--hotel-text-heading)' }}>
+              {mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
+            </h1>
+          </Link>
         </div>
 
-        <div style={{ marginBottom: 12 }}>
-          <label htmlFor="password" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-            Mật khẩu <span style={{ color: 'red' }}>*</span>
-          </label>
-          <input
-            id="password"
-            name="password"
-            type="password"
-            value={formData.password}
-            onChange={handleChange}
-            disabled={submitting}
-            style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-          />
-        </div>
-
-        {mode === 'register' && (
-          <div style={{ marginBottom: 16 }}>
-            <label htmlFor="confirm_password" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
-              Xác nhận mật khẩu <span style={{ color: 'red' }}>*</span>
-            </label>
-            <input
-              id="confirm_password"
-              name="confirm_password"
-              type="password"
-              value={formData.confirm_password}
-              onChange={handleChange}
-              disabled={submitting}
-              style={{ width: '100%', padding: 8, boxSizing: 'border-box' }}
-            />
+        {currentUser && (
+          <div
+            style={{
+              padding: 12,
+              marginBottom: 16,
+              backgroundColor: 'rgba(22, 163, 74, 0.12)',
+              border: '1px solid rgba(22, 163, 74, 0.35)',
+              borderRadius: 4,
+              fontSize: 13,
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+            }}
+          >
+            <span>Đang đăng nhập: <strong>{currentUser.full_name || currentUser.email}</strong></span>
+            <button
+              type="button"
+              onClick={handleLogout}
+              style={{ background: 'none', border: 'none', color: '#ef4444', fontWeight: 600, cursor: 'pointer' }}
+            >
+              Thoát
+            </button>
           </div>
         )}
 
-        <button
-          type="submit"
-          disabled={submitting}
-          style={{
-            width: '100%',
-            padding: 10,
-            backgroundColor: submitting ? '#90caf9' : '#1976d2',
-            color: '#fff',
-            border: 'none',
-            borderRadius: 6,
-            fontWeight: 600,
-            cursor: submitting ? 'not-allowed' : 'pointer',
-          }}
-        >
-          {submitting
-            ? 'Đang xử lý...'
-            : mode === 'login'
-            ? 'Đăng nhập'
-            : 'Đăng ký'}
-        </button>
-      </form>
-
-      <div style={{ marginTop: 16, textAlign: 'center' }}>
-        {mode === 'login' ? (
-          <span>
-            Chưa có tài khoản?{' '}
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => {
-                setMode('register');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              style={{ background: 'none', border: 'none', color: '#1976d2', cursor: 'pointer', textDecoration: 'underline' }}
-            >
-              Đăng ký ngay
-            </button>
-          </span>
-        ) : (
-          <span>
-            Đã có tài khoản?{' '}
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => {
-                setMode('login');
-                setErrorMsg('');
-                setSuccessMsg('');
-              }}
-              style={{ background: 'none', border: 'none', color: '#1976d2', cursor: 'pointer', textDecoration: 'underline' }}
-            >
-              Quay lại đăng nhập
-            </button>
-          </span>
+        {errorMsg && (
+          <div role="alert" style={{ padding: 12, marginBottom: 16, background: 'rgba(220,38,38,0.12)', border: '1px solid rgba(220,38,38,0.35)', color: '#ef4444', borderRadius: 4, fontSize: 13.5 }}>
+            {errorMsg}
+          </div>
         )}
+        {successMsg && (
+          <div role="status" style={{ padding: 12, marginBottom: 16, background: 'rgba(22,163,74,0.12)', border: '1px solid rgba(22,163,74,0.35)', color: '#16a34a', borderRadius: 4, fontSize: 13.5 }}>
+            {successMsg}
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} noValidate>
+          {mode === 'register' && (
+            <>
+              <div style={{ marginBottom: 14 }}>
+                <label htmlFor="full_name" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+                  Họ và tên <span style={{ color: '#ef4444' }}>*</span>
+                </label>
+                <input id="full_name" name="full_name" type="text" value={formData.full_name} onChange={handleChange} disabled={submitting} placeholder="Nguyễn Văn A" style={inputStyle} />
+              </div>
+
+              <div style={{ marginBottom: 14 }}>
+                <label htmlFor="phone" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+                  Số điện thoại
+                </label>
+                <input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} disabled={submitting} placeholder="0912345678" style={inputStyle} />
+              </div>
+            </>
+          )}
+
+          <div style={{ marginBottom: 14 }}>
+            <label htmlFor="email" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+              Email <span style={{ color: '#ef4444' }}>*</span>
+            </label>
+            <input id="email" name="email" type="email" value={formData.email} onChange={handleChange} disabled={submitting} placeholder="khachhang@example.com" style={inputStyle} />
+          </div>
+
+          <div style={{ marginBottom: 14 }}>
+            <label htmlFor="password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+              Mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+            </label>
+            <div style={{ position: 'relative' }}>
+              <input
+                id="password"
+                name="password"
+                type={showPassword ? 'text' : 'password'}
+                value={formData.password}
+                onChange={handleChange}
+                disabled={submitting}
+                style={{ ...inputStyle, paddingRight: 42 }}
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'}
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: '50%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--hotel-muted)',
+                  cursor: 'pointer',
+                  fontSize: 14,
+                }}
+              >
+                {showPassword ? '🙈' : '👁'}
+              </button>
+            </div>
+          </div>
+
+          {mode === 'register' && (
+            <div style={{ marginBottom: 18 }}>
+              <label htmlFor="confirm_password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
+                Xác nhận mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+              </label>
+              <input
+                id="confirm_password"
+                name="confirm_password"
+                type={showPassword ? 'text' : 'password'}
+                value={formData.confirm_password}
+                onChange={handleChange}
+                disabled={submitting}
+                style={inputStyle}
+              />
+            </div>
+          )}
+
+          <button
+            type="submit"
+            disabled={submitting}
+            style={{
+              width: '100%',
+              padding: '12px',
+              backgroundColor: submitting ? '#6b7280' : 'var(--hotel-gold)',
+              color: '#0f1115',
+              border: 'none',
+              borderRadius: 4,
+              fontWeight: 700,
+              fontSize: 13.5,
+              letterSpacing: 0.8,
+              textTransform: 'uppercase',
+              cursor: submitting ? 'not-allowed' : 'pointer',
+              marginTop: 6,
+            }}
+          >
+            {submitting ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : 'Đăng ký ngay'}
+          </button>
+        </form>
+
+        <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13.5, color: 'var(--hotel-muted)' }}>
+          {mode === 'login' ? (
+            <>
+              Chưa có tài khoản?{' '}
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => { setMode('register'); setErrorMsg(''); setSuccessMsg(''); }}
+                style={{ background: 'none', border: 'none', color: 'var(--hotel-gold)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                Đăng ký ngay
+              </button>
+            </>
+          ) : (
+            <>
+              Đã có tài khoản?{' '}
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => { setMode('login'); setErrorMsg(''); setSuccessMsg(''); }}
+                style={{ background: 'none', border: 'none', color: 'var(--hotel-gold)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
+              >
+                Quay lại đăng nhập
+              </button>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
