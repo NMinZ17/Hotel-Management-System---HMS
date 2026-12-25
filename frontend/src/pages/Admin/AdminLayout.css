@@ -4,22 +4,22 @@
 /* ================================================================== */
 
 .admin-layout {
-  --brand-dark: #1c2b36;
-  --brand: #2b6a7a;
-  --brand-light: #4f93a3;
-  --brand-soft: #a8cdd6;
+  --brand-dark: #111318;
+  --brand: #5c432c;
+  --brand-light: #c5a059;
+  --brand-soft: #efe9dc;
   --background: #ffffff;
-  --surface: #f3f4ef;
-  --border: #e3e7e4;
-  --text-main: #1d2a33;
-  --text-muted: #6b7a85;
+  --surface: #f4f2ee;
+  --border: #e4ded2;
+  --text-main: #1c1917;
+  --text-muted: #6b655c;
 
-  --success: #2f7d5b;
-  --success-bg: #e6f3ec;
-  --info: #3f5f8f;
-  --info-bg: #e9eef6;
-  --warning: #a8691f;
-  --warning-bg: #fbf0df;
+  --success: #166534;
+  --success-bg: #dcfce7;
+  --info: #5c432c;
+  --info-bg: #efe9dc;
+  --warning: #92400e;
+  --warning-bg: #fef3c7;
 
   --sidebar-collapsed: 76px;
   --sidebar-expanded: 250px;
@@ -28,9 +28,12 @@
 
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--surface);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(197, 160, 89, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 92% 18%, rgba(92, 67, 44, 0.08) 0%, transparent 38%),
+    linear-gradient(180deg, #f7f4ee 0%, #efebe2 100%);
   color: var(--text-main);
-  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  font-family: 'Inter', 'Be Vietnam Pro', system-ui, sans-serif;
 }
 
 .admin-layout,
@@ -64,7 +67,8 @@
   width: var(--sidebar-collapsed);
   padding: 20px var(--rail-padding);
 
-  background: var(--brand-dark);
+  background: linear-gradient(180deg, #111318 0%, #1c1814 100%);
+  border-right: 1px solid rgba(197, 160, 89, 0.22);
   color: #ffffff;
 
   display: flex;
@@ -314,7 +318,7 @@
 }
 
 .admin-topbar {
-  --topbar-bg: #ffffff;
+  --topbar-bg: rgba(255, 255, 255, 0.88);
 
   position: sticky;
   top: 0;
@@ -325,7 +329,9 @@
   padding: 0 30px;
 
   background: var(--topbar-bg);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 12px rgba(17, 19, 24, 0.04);
 
   display: flex;
   align-items: center;
@@ -545,7 +551,372 @@
   min-width: 0;
   background: var(--background);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 12px;
+  box-shadow: 0 6px 22px rgba(17, 19, 24, 0.05);
+}
+
+/* Khu vực Doanh thu nổi bật (Above the fold) */
+.revenue-spotlight {
+  width: 100%;
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.55fr);
+  gap: 16px;
+}
+
+.revenue-hero-card {
+  position: relative;
+  padding: 22px 24px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #111318 0%, #241d17 62%, #3d2e1e 100%);
+  border: 1px solid rgba(197, 160, 89, 0.35);
+  color: #faf8f5;
+  box-shadow: 0 12px 30px rgba(17, 19, 24, 0.16);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.revenue-hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.revenue-hero-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: #d4b26f;
+}
+
+.revenue-hero-badge {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(197, 160, 89, 0.18);
+  color: #f3dfb3;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}
+
+.revenue-hero-amount {
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.15;
+  color: #ffffff;
+  letter-spacing: -0.02em;
+}
+
+.revenue-hero-subgrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.revenue-hero-subgrid span {
+  display: block;
+  font-size: 11.5px;
+  color: #c7bfb2;
+  margin-bottom: 2px;
+}
+
+.revenue-hero-subgrid strong {
+  font-size: 15px;
+  font-weight: 700;
+  color: #f3dfb3;
+}
+
+.revenue-hero-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12px;
+  color: #c7bfb2;
+}
+
+.revenue-hero-cta {
+  background: #c5a059;
+  color: #111318 !important;
+  border: none;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.revenue-hero-cta:hover {
+  background: #d4b26f;
+}
+
+.revenue-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  height: 126px;
+  padding: 12px 4px 4px;
+}
+
+/* Smooth Area Line Chart & Donut Chart (Quantro style) */
+.chart-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.chart-seg {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.chart-seg button {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.chart-seg button.active {
+  background: var(--brand-dark);
+  color: #faf8f5;
+}
+
+.area-chart-wrap {
+  position: relative;
+  width: 100%;
+  padding-top: 6px;
+}
+
+.area-chart-svg {
+  width: 100%;
+  height: 168px;
+  display: block;
+  overflow: visible;
+}
+
+.area-tooltip {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  background: #111318;
+  color: #faf8f5;
+  border: 1px solid rgba(197, 160, 89, 0.55);
+  border-radius: 6px;
+  padding: 6px 10px;
+  font-size: 12px;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+}
+
+.area-tooltip strong {
+  display: block;
+  color: #f3dfb3;
+  font-size: 13px;
+}
+
+.donut-wrap {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 8px 0;
+  flex-wrap: wrap;
+}
+
+.donut-svg-box {
+  position: relative;
+  width: 148px;
+  height: 148px;
+  flex-shrink: 0;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  pointer-events: none;
+}
+
+.donut-center small {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.donut-center strong {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--brand-dark);
+}
+
+.donut-legend {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-width: 150px;
+}
+
+.donut-legend li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 12.5px;
+}
+
+.donut-legend-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-main);
+}
+
+.donut-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+  flex-shrink: 0;
+}
+
+/* Account dropdown in Admin Topbar */
+.admin-user-wrap {
+  position: relative;
+}
+
+.admin-user-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 5px 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  cursor: pointer;
+  text-align: left;
+}
+
+.admin-user-btn:hover {
+  background: var(--surface);
+  border-color: var(--border);
+}
+
+.admin-user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  width: 240px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 14px 32px rgba(17, 19, 24, 0.14);
+  padding: 8px;
+  z-index: 60;
+}
+
+.admin-user-dropdown-head {
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 6px;
+}
+
+.admin-user-dropdown-head strong {
+  display: block;
+  font-size: 13.5px;
+  color: var(--brand-dark);
+}
+
+.admin-user-dropdown-head span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  word-break: break-all;
+}
+
+.admin-user-role-tag {
+  display: inline-block;
+  margin-top: 5px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+
+.admin-user-action {
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--text-main);
+}
+
+.admin-user-action:hover {
+  background: var(--surface);
+}
+
+.admin-user-action.danger {
+  color: #b91c1c;
+}
+
+.admin-user-action.danger:hover {
+  background: #fef2f2;
+}
+
+.revenue-bar-col {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  height: 100%;
+  justify-content: flex-end;
+}
+
+.revenue-bar-fill {
+  width: 100%;
+  max-width: 34px;
+  border-radius: 6px 6px 2px 2px;
+  background: linear-gradient(180deg, #c5a059 0%, #5c432c 100%);
+  min-height: 10px;
+  transition: height 0.3s ease;
+}
+
+.revenue-bar-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 1024px) {
+  .revenue-spotlight {
+    grid-template-columns: 1fr;
+  }
 }
 
 .dashboard-panel {

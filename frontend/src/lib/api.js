@@ -112,6 +112,7 @@ export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
   getMe: () => apiClient.get('/api/auth/me'),
+  updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
 };
 
 // 2. API Phòng & Tìm phòng trống

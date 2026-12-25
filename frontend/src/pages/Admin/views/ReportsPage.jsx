@@ -444,10 +444,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R01</span>
-                  Công suất phòng
-                </h2>
+                <h2 className="panel-title">Công suất phòng</h2>
                 <p className="panel-subtitle">
                   Thống kê số đêm phòng đã bán trên tổng số đêm phòng đang hoạt động.
                 </p>
@@ -527,10 +524,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R02</span>
-                  Doanh thu &amp; Giá phòng
-                </h2>
+                <h2 className="panel-title">Doanh thu &amp; Giá phòng</h2>
                 <p className="panel-subtitle">
                   Tổng hợp doanh thu tiền phòng, dịch vụ, thuế và chỉ số giá bình quân theo hóa đơn phát hành.
                 </p>
@@ -625,10 +619,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R03</span>
-                  Công nợ &amp; Dòng tiền thực thu
-                </h2>
+                <h2 className="panel-title">Công nợ &amp; Dòng tiền thực thu</h2>
                 <p className="panel-subtitle">
                   Theo dõi tiền thực thu theo hình thức thanh toán, công nợ phải thu và chi phí phòng đang lưu trú.
                 </p>
@@ -735,10 +726,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R04</span>
-                  Đặt phòng &amp; Khuyến mãi
-                </h2>
+                <h2 className="panel-title">Đặt phòng &amp; Khuyến mãi</h2>
                 <p className="panel-subtitle">
                   Thống kê tình trạng đơn đặt phòng, tỷ lệ hủy và hiệu quả các chương trình ưu đãi.
                 </p>
@@ -832,10 +820,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R05</span>
-                  Dịch vụ bổ sung
-                </h2>
+                <h2 className="panel-title">Dịch vụ bổ sung</h2>
                 <p className="panel-subtitle">
                   Doanh thu theo nhóm dịch vụ, thời gian xử lý trung bình và tỷ lệ khách sử dụng dịch vụ.
                 </p>
@@ -907,10 +892,7 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">
-                  <span className="report-code-pill">R06</span>
-                  Buồng phòng, Bảo trì &amp; Hài lòng khách
-                </h2>
+                <h2 className="panel-title">Buồng phòng, Bảo trì &amp; Hài lòng khách</h2>
                 <p className="panel-subtitle">
                   Theo dõi tiến độ dọn phòng, thời gian khắc phục sự cố và mức độ hài lòng của khách lưu trú.
                 </p>

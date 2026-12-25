@@ -1,4 +1,6 @@
 ﻿
+import { useEffect, useMemo, useState } from 'react';
+import { housekeepingApi } from '../../../lib/api.js';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
 import { optionsOf } from '../common/utils.js';
@@ -28,28 +30,19 @@ const housekeepingConfig = {
   // Backend hiện chưa có API quản lý công việc buồng phòng.
   rows: [],
 
-  stats: () => [
-    {
-      label: 'Chờ xử lý',
-      value: '--',
-      note: 'Chưa có API buồng phòng',
-    },
-    {
-      label: 'Đang xử lý',
-      value: '--',
-      note: 'Chưa có API buồng phòng',
-    },
-    {
-      label: 'Hoàn thành',
-      value: '--',
-      note: 'Chưa có API buồng phòng',
-    },
-    {
-      label: 'Ưu tiên cao',
-      value: '--',
-      note: 'Chưa có API buồng phòng',
-    },
-  ],
+  stats: rows => {
+    const count = s => rows.filter(r => r.status === s).length;
+    return [
+      { label: 'Chờ xử lý', value: count('pending'), note: 'Đồng bộ từ máy chủ' },
+      { label: 'Đang xử lý', value: count('progress'), note: 'Đang thực hiện' },
+      { label: 'Hoàn thành', value: count('done'), note: 'Đã xong' },
+      {
+        label: 'Ưu tiên cao',
+        value: rows.filter(r => r.priority === 'high').length,
+        note: 'Cần ưu tiên',
+      },
+    ];
+  },
 
   tabs: [
     { id: 'all', label: 'Tất cả', match: () => true },
@@ -100,7 +93,48 @@ const housekeepingConfig = {
   fields: [],
 };
 
+const HK_STATUS_MAP = {
+  PENDING: 'pending',
+  IN_PROGRESS: 'progress',
+  COMPLETED: 'done',
+};
+
+const HK_PRIO_MAP = {
+  HIGH: 'high',
+  MEDIUM: 'medium',
+  LOW: 'low',
+};
+
 export default function HousekeepingPage() {
-  return <CrudPage config={housekeepingConfig} />;
+  const [rows, setRows] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    housekeepingApi
+      .list()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data)) return;
+        setRows(
+          res.data.map((t) => ({
+            id: t.task_id,
+            room: t.room_number || `Phòng ${t.room_id ?? '--'}`,
+            task: t.task_type || t.note || 'Dọn phòng',
+            staff: t.assignee_name || (t.assigned_to ? `NV #${t.assigned_to}` : 'Chưa phân công'),
+            priority: HK_PRIO_MAP[String(t.priority || '').toUpperCase()] || 'medium',
+            time: String(t.created_at || '--').slice(0, 16).replace('T', ' '),
+            status: HK_STATUS_MAP[String(t.status || '').toUpperCase()] || 'pending',
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setRows([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const config = useMemo(() => ({ ...housekeepingConfig, rows }), [rows]);
+  return <CrudPage config={config} />;
 }
 

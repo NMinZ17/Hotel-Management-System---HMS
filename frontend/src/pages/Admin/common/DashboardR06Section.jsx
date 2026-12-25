@@ -167,10 +167,7 @@ export default function DashboardR06Section({ onOpenReports }) {
           {cards.map((card) => (
             <article className="dashboard-r06-card" key={card.code}>
               <div className="dashboard-r06-head">
-                <strong>
-                  <span className="report-code-pill">{card.code}</span>
-                  {card.title}
-                </strong>
+                <strong>{card.title}</strong>
                 <span className="panel-time">
                   {data[card.code] ? 'Đã cập nhật' : 'Chưa có dữ liệu'}
                 </span>

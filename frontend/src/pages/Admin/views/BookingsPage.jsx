@@ -1,4 +1,6 @@
 ﻿
+import { useEffect, useMemo, useState } from 'react';
+import { receptionApi } from '../../../lib/api.js';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
 import { fmtDate, money, optionsOf } from '../common/utils.js';
@@ -26,28 +28,15 @@ const bookingsConfig = {
   // Backend hiện chưa có API đặt phòng.
   rows: [],
 
-  stats: rows => [
-    {
-      label: 'Nhận phòng hôm nay',
-      value: '--',
-      note: 'Chưa có API đặt phòng',
-    },
-    {
-      label: 'Đang lưu trú',
-      value: '--',
-      note: 'Chưa có API đặt phòng',
-    },
-    {
-      label: 'Chờ xác nhận',
-      value: '--',
-      note: 'Chưa có API đặt phòng',
-    },
-    {
-      label: 'Đã hủy',
-      value: '--',
-      note: 'Chưa có API đặt phòng',
-    },
-  ],
+  stats: rows => {
+    const count = s => rows.filter(r => r.status === s).length;
+    return [
+      { label: 'Tổng đặt phòng', value: rows.length, note: 'Đồng bộ từ máy chủ' },
+      { label: 'Đang lưu trú', value: count('checkedin'), note: 'Khách đang ở' },
+      { label: 'Chờ xác nhận', value: count('pending'), note: 'Cần xử lý' },
+      { label: 'Đã hủy', value: count('cancelled'), note: 'Đơn đã hủy' },
+    ];
+  },
 
   tabs: [
     { id: 'all', label: 'Tất cả', match: () => true },
@@ -109,7 +98,46 @@ const bookingsConfig = {
   fields: [],
 };
 
+const STATUS_MAP = {
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  CHECKED_IN: 'checkedin',
+  CHECKED_OUT: 'checkedout',
+  CANCELLED: 'cancelled',
+};
+
 export default function BookingsPage() {
-  return <CrudPage config={bookingsConfig} />;
+  const [rows, setRows] = useState([]);
+
+  useEffect(() => {
+    let active = true;
+    receptionApi
+      .searchReservations()
+      .then((res) => {
+        if (!active || !Array.isArray(res?.data)) return;
+        setRows(
+          res.data.map((r) => ({
+            id: r.reservation_id,
+            code: r.reservation_code || `#${r.reservation_id}`,
+            guest: r.guest_name || r.guest?.full_name || `Khách #${r.guest_id ?? '--'}`,
+            room: r.room_number || r.rooms?.map((rm) => rm.room_number).join(', ') || '--',
+            checkIn: r.check_in_date,
+            checkOut: r.check_out_date,
+            source: r.source || 'Trực tiếp',
+            total: Number(r.total_amount ?? 0),
+            status: STATUS_MAP[String(r.status || '').toUpperCase()] || 'confirmed',
+          }))
+        );
+      })
+      .catch(() => {
+        if (active) setRows([]);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const config = useMemo(() => ({ ...bookingsConfig, rows }), [rows]);
+  return <CrudPage config={config} />;
 }
 

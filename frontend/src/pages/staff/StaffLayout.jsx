@@ -4,14 +4,27 @@ import { useAuth } from '../../context/AuthContext';
 import './StaffLayout.css';
 
 const menuItems = [
-  { path: '/staff', label: 'Tổng quan', end: true, icon: '⌂' },
-  { path: '/staff/reception', label: 'Lễ tân', icon: '🛎' },
-  { path: '/staff/rooms', label: 'Danh sách phòng', icon: '▣' },
-  { path: '/staff/guests', label: 'Khách hàng', icon: '♙' },
-  { path: '/staff/bookings', label: 'Đặt phòng', icon: '▦' },
-  { path: '/staff/housekeeping', label: 'Tình trạng phòng', icon: '✧' },
-  { path: '/staff/services', label: 'Nhận dịch vụ', icon: '✦' },
+  { path: '/staff', label: 'Tổng quan', end: true, icon: '⌂', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF', 'HOUSEKEEPING', 'MAINTENANCE', 'ACCOUNTANT'] },
+  { path: '/staff/reception', label: 'Lễ tân', icon: '🛎', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF'] },
+  { path: '/staff/rooms', label: 'Danh sách phòng', icon: '▣', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF', 'HOUSEKEEPING', 'MAINTENANCE'] },
+  { path: '/staff/guests', label: 'Khách hàng', icon: '♙', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF'] },
+  { path: '/staff/bookings', label: 'Đặt phòng', icon: '▦', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF'] },
+  { path: '/staff/housekeeping', label: 'Tình trạng phòng', icon: '✧', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF', 'HOUSEKEEPING', 'MAINTENANCE'] },
+  { path: '/staff/services', label: 'Nhận dịch vụ', icon: '✦', roles: ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF', 'HOUSEKEEPING'] },
 ];
+
+function getUserRoles(user) {
+  if (!user) return [];
+  const roles = [];
+  if (user.role) roles.push(String(user.role).toUpperCase());
+  if (Array.isArray(user.roles)) {
+    user.roles.forEach((r) => {
+      const name = typeof r === 'string' ? r : r?.name || r?.code || '';
+      if (name) roles.push(String(name).toUpperCase());
+    });
+  }
+  return roles;
+}
 
 export default function StaffLayout() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -26,10 +39,16 @@ export default function StaffLayout() {
     navigate('/login');
   };
 
+  const userRoles = getUserRoles(user);
+  const visibleMenuItems =
+    userRoles.length === 0
+      ? menuItems
+      : menuItems.filter((item) => !item.roles || item.roles.some((r) => userRoles.includes(r)));
+
   const currentMenu =
-    menuItems.find((item) =>
+    visibleMenuItems.find((item) =>
       item.end ? location.pathname === item.path : location.pathname.startsWith(item.path)
-    ) || menuItems[0];
+    ) || visibleMenuItems[0] || menuItems[0];
 
   const handleItemHover = (e) => {
     const navEl = navRef.current;
@@ -104,7 +123,7 @@ export default function StaffLayout() {
             }}
           />
 
-          {menuItems.map((item) => (
+          {visibleMenuItems.map((item) => (
             <NavLink
               key={item.path}
               to={item.path}

@@ -72,50 +72,50 @@ export const RESERVATION_STATUS_LABELS = {
 
 export const REPORT_TABS = [
   { code: 'ALL', label: 'Tất cả' },
-  { code: 'R01', label: 'R01 Công suất' },
-  { code: 'R02', label: 'R02 Doanh thu' },
-  { code: 'R03', label: 'R03 Công nợ' },
-  { code: 'R04', label: 'R04 Đặt phòng' },
-  { code: 'R05', label: 'R05 Dịch vụ' },
-  { code: 'R06', label: 'R06 Vận hành & CSAT' },
+  { code: 'R01', label: 'Công suất' },
+  { code: 'R02', label: 'Doanh thu' },
+  { code: 'R03', label: 'Công nợ' },
+  { code: 'R04', label: 'Đặt phòng' },
+  { code: 'R05', label: 'Dịch vụ' },
+  { code: 'R06', label: 'Vận hành & Hài lòng' },
 ];
 
 export const REPORT_DEFINITIONS = [
   {
     code: 'R01',
-    title: 'Công suất phòng (Occupancy)',
+    title: 'Công suất phòng',
     endpoint: '/api/v1/reports/r01-occupancy',
-    note: 'Tách biệt với R02/R03; mẫu số chỉ tính phòng active và maintenance_status <> OUT_OF_ORDER.',
+    note: 'Tách biệt với báo cáo doanh thu và dòng tiền; mẫu số chỉ tính phòng đang hoạt động.',
   },
   {
     code: 'R02',
-    title: 'Doanh thu, ADR & RevPAR',
+    title: 'Doanh thu, Giá bình quân & RevPAR',
     endpoint: '/api/v1/reports/r02-revenue',
-    note: 'Chỉ tính hóa đơn ISSUED/PARTIAL/PAID theo invoice.issued_at trong kỳ nửa mở [from_date, to_date).',
+    note: 'Chỉ tính hóa đơn đã phát hành hoặc đã thanh toán theo ngày xuất hóa đơn trong kỳ.',
   },
   {
     code: 'R03',
     title: 'Công nợ & Dòng tiền thực thu',
     endpoint: '/api/v1/reports/r03-billing-cashflow',
-    note: 'Thực thu theo payment.paid_at; không phải công suất thực ở; bao gồm dư nợ A/R và Open Folio.',
+    note: 'Thực thu theo thời điểm thanh toán; không phải công suất thực ở; bao gồm dư nợ phải thu và phòng đang lưu trú.',
   },
   {
     code: 'R04',
     title: 'Phễu đặt phòng & Khuyến mãi',
     endpoint: '/api/v1/reports/r04-booking-funnel',
-    note: 'Lọc theo reservation.created_at; gồm tỷ lệ hủy, No-Show, Lead Time, ALOS và hiệu quả mã giảm giá.',
+    note: 'Lọc theo ngày tạo đặt phòng; gồm tỷ lệ hủy, không đến, thời gian đặt trước và hiệu quả mã giảm giá.',
   },
   {
     code: 'R05',
-    title: 'Doanh thu & SLA Dịch vụ bổ sung',
+    title: 'Doanh thu & Thời gian xử lý dịch vụ',
     endpoint: '/api/v1/reports/r05-services',
-    note: 'Lọc theo ordered_at; doanh thu và SLA chỉ tính đơn COMPLETED.',
+    note: 'Lọc theo thời điểm đặt dịch vụ; doanh thu và thời gian xử lý chỉ tính đơn đã hoàn thành.',
   },
   {
     code: 'R06',
-    title: 'Buồng phòng, Bảo trì & CSAT',
+    title: 'Buồng phòng, Bảo trì & Hài lòng khách',
     endpoint: '/api/v1/reports/r06-operations-csat',
-    note: 'Tổng hợp hoàn thành dọn phòng, MTTR bảo trì (giờ) và điểm hài lòng CSAT 1–5 sao.',
+    note: 'Tổng hợp tỷ lệ hoàn thành dọn phòng, thời gian sửa chữa trung bình và điểm hài lòng 1–5 sao.',
   },
 ];
 

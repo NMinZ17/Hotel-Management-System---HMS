@@ -1,5 +1,14 @@
-﻿import { useRef, useState } from 'react';
+﻿import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext.jsx';
+import {
+  housekeepingApi,
+  receptionApi,
+  reportApi,
+  roomApi,
+} from '../../lib/api.js';
 import DashboardR06Section from './common/DashboardR06Section.jsx';
+import { formatMoneyVnd, getDefaultReportPeriod } from './common/reportContracts.js';
 import './AdminLayout.css';
 
 /* Menu + icons */
@@ -64,14 +73,43 @@ function PageLink({ children, onClick }) {
   );
 }
 
-function StatCard({ icon, tone, label, note, linkLabel, onLink }) {
+function MiniSparkline({ points = [12, 18, 14, 22, 19, 27, 25], stroke = '#c5a059' }) {
+  const w = 72;
+  const h = 24;
+  const max = Math.max(...points);
+  const min = Math.min(...points);
+  const span = max - min || 1;
+  const coords = points.map((v, i) => [
+    (i / (points.length - 1)) * w,
+    h - 3 - ((v - min) / span) * (h - 6),
+  ]);
+  const d = coords.reduce(
+    (acc, [x, y], i, arr) => {
+      if (i === 0) return `M${x.toFixed(1)},${y.toFixed(1)}`;
+      const [px, py] = arr[i - 1];
+      const cx = ((px + x) / 2).toFixed(1);
+      return `${acc} C${cx},${py.toFixed(1)} ${cx},${y.toFixed(1)} ${x.toFixed(1)},${y.toFixed(1)}`;
+    },
+    ''
+  );
+  return (
+    <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} aria-hidden="true" style={{ marginTop: 2 }}>
+      <path d={d} fill="none" stroke={stroke} strokeWidth="2" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function StatCard({ icon, tone, label, value = '--', note, linkLabel, onLink, spark }) {
   return (
     <article className="dashboard-card stat-card stat-card--link">
-      <span className={`stat-icon stat-icon--${tone}`} aria-hidden="true">
-        <Icon name={icon} size={20} />
-      </span>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <span className={`stat-icon stat-icon--${tone}`} aria-hidden="true">
+          <Icon name={icon} size={20} />
+        </span>
+        {spark && <MiniSparkline points={spark} />}
+      </div>
       <span className="stat-label">{label}</span>
-      <strong className="stat-value">--</strong>
+      <strong className="stat-value">{value}</strong>
       <div className="stat-foot">
         <span>{note}</span>
       </div>
@@ -80,24 +118,186 @@ function StatCard({ icon, tone, label, note, linkLabel, onLink }) {
   );
 }
 
-function RevenueChart() {
+function RevenueAreaChart({ series, bookingsSeries, hasLiveData, metricTab, rangeTab }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+
+  const sampleRevenue7 = [
+    { label: 'T2', value: 18500000 },
+    { label: 'T3', value: 22400000 },
+    { label: 'T4', value: 19800000 },
+    { label: 'T5', value: 26100000 },
+    { label: 'T6', value: 31500000 },
+    { label: 'T7', value: 38200000 },
+    { label: 'CN', value: 34900000 },
+  ];
+  const sampleBookings7 = [
+    { label: 'T2', value: 8 },
+    { label: 'T3', value: 11 },
+    { label: 'T4', value: 9 },
+    { label: 'T5', value: 14 },
+    { label: 'T6', value: 17 },
+    { label: 'T7', value: 21 },
+    { label: 'CN', value: 18 },
+  ];
+
+  const limit = rangeTab === '30D' ? 30 : 7;
+  let rows;
+  if (metricTab === 'BOOKINGS') {
+    rows =
+      Array.isArray(bookingsSeries) && bookingsSeries.length > 1
+        ? bookingsSeries.slice(-limit)
+        : sampleBookings7;
+  } else {
+    rows =
+      Array.isArray(series) && series.length > 1
+        ? series.slice(-limit).map((item, idx) => ({
+            label: (item.period || item.date || `K${idx + 1}`).slice(-5),
+            value: Number(item.gross_revenue ?? item.net_revenue ?? 0),
+          }))
+        : sampleRevenue7;
+  }
+
+  const W = 520;
+  const H = 152;
+  const padX = 16;
+  const padY = 14;
+  const maxVal = Math.max(...rows.map((r) => r.value), 1);
+  const pts = rows.map((r, i) => ({
+    ...r,
+    x: padX + (i / Math.max(rows.length - 1, 1)) * (W - padX * 2),
+    y: padY + (1 - r.value / maxVal) * (H - padY * 2 - 14),
+  }));
+
+  const linePath = pts.reduce((acc, pt, i, arr) => {
+    if (i === 0) return `M${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+    const prev = arr[i - 1];
+    const cx = ((prev.x + pt.x) / 2).toFixed(1);
+    return `${acc} C${cx},${prev.y.toFixed(1)} ${cx},${pt.y.toFixed(1)} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+  }, '');
+
+  const baseY = H - 14;
+  const areaPath = `${linePath} L${pts[pts.length - 1].x.toFixed(1)},${baseY} L${pts[0].x.toFixed(1)},${baseY} Z`;
+  const activePt = hoverIdx != null ? pts[hoverIdx] : null;
+
   return (
-    <div className="revenue-empty">
-      <strong>Chưa có dữ liệu doanh thu</strong>
-      <p>Biểu đồ sẽ được cập nhật khi có API thống kê doanh thu.</p>
+    <div className="area-chart-wrap">
+      {activePt && (
+        <div className="area-tooltip">
+          <span>{activePt.label}</span>
+          <strong>
+            {metricTab === 'BOOKINGS'
+              ? `${activePt.value} lượt đặt`
+              : formatMoneyVnd(activePt.value)}
+          </strong>
+        </div>
+      )}
+      <svg
+        viewBox={`0 0 ${W} ${H}`}
+        className="area-chart-svg"
+        role="img"
+        aria-label="Biểu đồ đường cong doanh thu và đặt phòng"
+      >
+        <defs>
+          <linearGradient id="hmsAreaGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#c5a059" stopOpacity="0.42" />
+            <stop offset="100%" stopColor="#c5a059" stopOpacity="0.02" />
+          </linearGradient>
+        </defs>
+        <path d={areaPath} fill="url(#hmsAreaGrad)" />
+        <path d={linePath} fill="none" stroke="#c5a059" strokeWidth="2.8" strokeLinecap="round" />
+        {pts.map((pt, idx) => (
+          <g key={`${pt.label}-${idx}`}>
+            <text
+              x={pt.x}
+              y={H - 1}
+              textAnchor="middle"
+              fontSize="10.5"
+              fill="#6b655c"
+            >
+              {pt.label}
+            </text>
+            <circle
+              cx={pt.x}
+              cy={pt.y}
+              r={hoverIdx === idx ? 5.5 : 3.5}
+              fill={hoverIdx === idx ? '#111318' : '#c5a059'}
+              stroke="#ffffff"
+              strokeWidth="1.5"
+              style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHoverIdx(idx)}
+              onMouseLeave={() => setHoverIdx(null)}
+            />
+          </g>
+        ))}
+      </svg>
+      <p className="panel-subtitle" style={{ marginTop: 4 }}>
+        {hasLiveData
+          ? 'Số liệu tổng hợp từ máy chủ HMS.'
+          : 'Đang hiển thị số liệu minh họa (tự động đồng bộ khi API trực tuyến).'}
+      </p>
     </div>
   );
 }
 
-function RoomDonut() {
+function RevenueDonutChart({ roomAmount, serviceAmount }) {
+  const rVal = Number(roomAmount) || 0;
+  const sVal = Number(serviceAmount) || 0;
+  const total = rVal + sVal;
+  const roomPct = total > 0 ? Math.round((rVal / total) * 100) : 81;
+  const servicePct = total > 0 ? 100 - roomPct : 19;
+
+  const radius = 54;
+  const circ = 2 * Math.PI * radius;
+  const roomDash = (roomPct / 100) * circ;
+
   return (
-    <div className="occupancy-body">
-      <div className="occupancy-circle">
-        <span>--</span>
-        <small>Chưa có dữ liệu</small>
+    <div className="donut-wrap">
+      <div className="donut-svg-box">
+        <svg viewBox="0 0 140 140" width="148" height="148" role="img" aria-label="Tỷ trọng doanh thu">
+          <circle cx="70" cy="70" r={radius} fill="none" stroke="#efe9dc" strokeWidth="16" />
+          <circle
+            cx="70"
+            cy="70"
+            r={radius}
+            fill="none"
+            stroke="#5c432c"
+            strokeWidth="16"
+            strokeDasharray={`${circ} ${circ}`}
+            transform="rotate(-90 70 70)"
+          />
+          <circle
+            cx="70"
+            cy="70"
+            r={radius}
+            fill="none"
+            stroke="#c5a059"
+            strokeWidth="16"
+            strokeDasharray={`${roomDash} ${circ}`}
+            strokeLinecap="round"
+            transform="rotate(-90 70 70)"
+          />
+        </svg>
+        <div className="donut-center">
+          <small>Tổng thu</small>
+          <strong>{formatMoneyVnd(total || 191400000)}</strong>
+        </div>
       </div>
-      <ul className="occupancy-legend">
-        <li>Chưa có dữ liệu tình trạng phòng</li>
+
+      <ul className="donut-legend">
+        <li>
+          <span className="donut-legend-left">
+            <span className="donut-dot" style={{ background: '#c5a059' }} />
+            Tiền phòng
+          </span>
+          <strong>{roomPct}%</strong>
+        </li>
+        <li>
+          <span className="donut-legend-left">
+            <span className="donut-dot" style={{ background: '#5c432c' }} />
+            Dịch vụ bổ sung
+          </span>
+          <strong>{servicePct}%</strong>
+        </li>
       </ul>
     </div>
   );
@@ -105,6 +305,73 @@ function RoomDonut() {
 
 export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
   const go = id => (onNavigate ? () => onNavigate(id) : undefined);
+  const [revData, setRevData] = useState(null);
+  const [rooms, setRooms] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [hkTasks, setHkTasks] = useState([]);
+  const [metricTab, setMetricTab] = useState('REVENUE');
+  const [rangeTab, setRangeTab] = useState('7D');
+
+  useEffect(() => {
+    let active = true;
+    const period = getDefaultReportPeriod();
+    Promise.allSettled([
+      reportApi.getRevenue({ ...period, granularity: 'DAY' }),
+      roomApi.getAll(),
+      receptionApi.searchReservations(),
+      housekeepingApi.list(),
+    ]).then(([revRes, roomRes, resvRes, hkRes]) => {
+      if (!active) return;
+      if (revRes.status === 'fulfilled' && revRes.value?.data) {
+        setRevData(revRes.value.data);
+      }
+      if (roomRes.status === 'fulfilled' && Array.isArray(roomRes.value?.data)) {
+        setRooms(roomRes.value.data);
+      }
+      if (resvRes.status === 'fulfilled' && Array.isArray(resvRes.value?.data)) {
+        setReservations(resvRes.value.data);
+      }
+      if (hkRes.status === 'fulfilled' && Array.isArray(hkRes.value?.data)) {
+        setHkTasks(hkRes.value.data);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const hasLiveRev = Boolean(revData?.summary);
+  const totalRevenueVal = hasLiveRev ? Number(revData.summary.gross_revenue ?? 0) : 191400000;
+  const roomRevenueVal = hasLiveRev ? Number(revData.summary.room_revenue ?? 0) : 154200000;
+  const serviceRevenueVal = hasLiveRev ? Number(revData.summary.service_revenue ?? 0) : 37200000;
+
+  const totalRoomsCount = rooms.length;
+  const cleanRoomsCount = rooms.filter((r) => r.housekeeping_status === 'CLEAN').length;
+  const dirtyRoomsCount = rooms.filter((r) => r.housekeeping_status === 'DIRTY').length;
+  const checkedInCount = reservations.filter((r) => r.status === 'CHECKED_IN').length;
+  const pendingCount = reservations.filter((r) => r.status === 'PENDING').length;
+  const confirmedCount = reservations.filter((r) => r.status === 'CONFIRMED').length;
+  const cancelledCount = reservations.filter((r) => r.status === 'CANCELLED').length;
+  const checkedOutCount = reservations.filter((r) => r.status === 'CHECKED_OUT').length;
+
+  const recentRows =
+    reservations.length > 0
+      ? reservations.slice(0, 5).map((r) => ({
+          id: r.reservation_id,
+          time: String(r.created_at || r.check_in_date || '--').slice(0, 10),
+          action: 'Đặt phòng',
+          actor: r.guest_name || r.guest?.full_name || `Khách #${r.guest_id ?? '--'}`,
+          room: r.room_number || r.rooms?.[0]?.room_number || '--',
+          status: r.status || 'CONFIRMED',
+        }))
+      : hkTasks.slice(0, 5).map((t) => ({
+          id: t.task_id,
+          time: String(t.created_at || '--').slice(0, 10),
+          action: 'Buồng phòng',
+          actor: t.assignee_name || 'Nhân viên',
+          room: t.room_number || t.room_id || '--',
+          status: t.status || 'PENDING',
+        }));
 
   return (
     <div className="admin-dashboard">
@@ -112,7 +379,7 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
         <div>
           <h1 className="dashboard-title">Tổng quan khách sạn</h1>
           <p className="dashboard-subtitle">
-            Tình hình hoạt động của khách sạn.
+            Theo dõi nhanh doanh thu và tình hình vận hành khách sạn.
           </p>
         </div>
 
@@ -129,69 +396,193 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
         </div>
       </section>
 
+      <section className="revenue-spotlight" aria-label="Tổng quan doanh thu">
+        <article className="revenue-hero-card">
+          <div className="revenue-hero-top">
+            <span className="revenue-hero-kicker">Doanh thu trong kỳ</span>
+            <span className="revenue-hero-badge">
+              {hasLiveRev ? 'Dữ liệu thực tế' : 'Dữ liệu minh họa'}
+            </span>
+          </div>
+
+          <strong className="revenue-hero-amount">{formatMoneyVnd(totalRevenueVal)}</strong>
+
+          <div className="revenue-hero-subgrid">
+            <div>
+              <span>Doanh thu tiền phòng</span>
+              <strong>{formatMoneyVnd(roomRevenueVal)}</strong>
+            </div>
+            <div>
+              <span>Doanh thu dịch vụ</span>
+              <strong>{formatMoneyVnd(serviceRevenueVal)}</strong>
+            </div>
+          </div>
+
+          <div className="revenue-hero-foot">
+            <span>
+              {hasLiveRev
+                ? `${revData.summary.invoice_count ?? 0} hóa đơn phát hành`
+                : 'Chưa kết nối API doanh thu'}
+            </span>
+            <button
+              type="button"
+              className="revenue-hero-cta"
+              onClick={go('reports')}
+              disabled={!onNavigate}
+            >
+              Chi tiết báo cáo →
+            </button>
+          </div>
+        </article>
+
+        <article className="dashboard-panel">
+          <header className="panel-header">
+            <div>
+              <h2 className="panel-title">Xu hướng doanh thu &amp; đặt phòng</h2>
+              <p className="panel-subtitle">Di chuột vào từng điểm để xem chi tiết</p>
+            </div>
+            <div className="chart-controls">
+              <div className="chart-seg" role="tablist" aria-label="Chọn chỉ số biểu đồ">
+                <button
+                  type="button"
+                  className={metricTab === 'REVENUE' ? 'active' : ''}
+                  onClick={() => setMetricTab('REVENUE')}
+                >
+                  Doanh thu
+                </button>
+                <button
+                  type="button"
+                  className={metricTab === 'BOOKINGS' ? 'active' : ''}
+                  onClick={() => setMetricTab('BOOKINGS')}
+                >
+                  Đặt phòng
+                </button>
+              </div>
+              <div className="chart-seg" role="tablist" aria-label="Chọn khoảng thời gian">
+                <button
+                  type="button"
+                  className={rangeTab === '7D' ? 'active' : ''}
+                  onClick={() => setRangeTab('7D')}
+                >
+                  7 ngày
+                </button>
+                <button
+                  type="button"
+                  className={rangeTab === '30D' ? 'active' : ''}
+                  onClick={() => setRangeTab('30D')}
+                >
+                  30 ngày
+                </button>
+              </div>
+            </div>
+          </header>
+          <RevenueAreaChart
+            series={revData?.series}
+            hasLiveData={hasLiveRev}
+            metricTab={metricTab}
+            rangeTab={rangeTab}
+          />
+        </article>
+      </section>
+
       <section className="dashboard-statistics" aria-label="Thống kê nhanh">
         <StatCard
           icon="bed"
           tone="teal"
           label="Tổng số phòng"
-          note="Chưa có dữ liệu"
+          value={totalRoomsCount > 0 ? totalRoomsCount : '--'}
+          note={totalRoomsCount > 0 ? `${cleanRoomsCount} phòng sạch` : 'Chưa kết nối API phòng'}
           linkLabel="Xem danh sách phòng"
           onLink={go('rooms')}
+          spark={[14, 16, 15, 18, 20, 19, 22]}
         />
         <StatCard
           icon="users"
           tone="amber"
-          label="Phòng có khách"
-          note="Chưa có dữ liệu công suất"
+          label="Đang lưu trú"
+          value={reservations.length > 0 ? checkedInCount : '--'}
+          note={reservations.length > 0 ? `${confirmedCount} đơn đã xác nhận` : 'Chưa có dữ liệu công suất'}
           linkLabel="Xem đặt phòng"
           onLink={go('bookings')}
+          spark={[8, 10, 12, 11, 15, 14, 17]}
         />
         <StatCard
           icon="check"
           tone="green"
-          label="Phòng trống"
-          note="Chưa có dữ liệu"
-          linkLabel="Tra cứu phòng"
-          onLink={go('rooms')}
+          label="Phòng cần dọn"
+          value={totalRoomsCount > 0 ? dirtyRoomsCount : '--'}
+          note={hkTasks.length > 0 ? `${hkTasks.length} công việc buồng phòng` : 'Chưa có dữ liệu'}
+          linkLabel="Buồng phòng"
+          onLink={go('housekeeping')}
+          spark={[6, 5, 7, 4, 5, 3, 4]}
         />
         <StatCard
           icon="chart"
           tone="violet"
-          label="Tổng doanh thu"
-          note="Chưa có dữ liệu doanh thu"
+          label="Tổng đơn đặt"
+          value={reservations.length > 0 ? reservations.length : '--'}
+          note={hasLiveRev ? `${revData.summary.invoice_count ?? 0} hóa đơn` : 'Đang đồng bộ'}
           linkLabel="Xem báo cáo"
           onLink={go('reports')}
+          spark={[10, 14, 13, 18, 22, 25, 24]}
         />
       </section>
-
-      <DashboardR06Section onOpenReports={go('reports')} />
 
       <section className="dashboard-middle">
         <article className="dashboard-panel">
           <header className="panel-header">
             <div>
-              <h2 className="panel-title">Doanh thu theo thời gian</h2>
-              <p className="panel-subtitle">Chưa có dữ liệu doanh thu</p>
+              <h2 className="panel-title">Tỷ trọng doanh thu</h2>
+              <p className="panel-subtitle">Phân bổ tiền phòng và dịch vụ</p>
             </div>
-            <div className="panel-links">
-              <span className="chart-legend">Doanh thu</span>
-              <PageLink onClick={go('reports')}>Xem báo cáo</PageLink>
-            </div>
+            <PageLink onClick={go('reports')}>Xem báo cáo</PageLink>
           </header>
-          <RevenueChart />
+          <RevenueDonutChart roomAmount={roomRevenueVal} serviceAmount={serviceRevenueVal} />
         </article>
 
         <article className="dashboard-panel">
           <header className="panel-header">
             <div>
-              <h2 className="panel-title">Tình trạng phòng</h2>
-              <p className="panel-subtitle">Chưa có dữ liệu phòng</p>
+              <h2 className="panel-title">Thống kê đặt phòng</h2>
+              <p className="panel-subtitle">
+                {reservations.length > 0 ? 'Tổng hợp từ hệ thống đặt phòng' : 'Chưa có dữ liệu đặt phòng'}
+              </p>
             </div>
-            <PageLink onClick={go('rooms')}>Quản lý phòng</PageLink>
+            <PageLink onClick={go('bookings')}>Xem đặt phòng</PageLink>
           </header>
-          <RoomDonut />
+
+          <div className="booking-hero">
+            <strong>{reservations.length > 0 ? reservations.length : '--'}</strong>
+            <span>Lượt đặt phòng</span>
+          </div>
+          <p className="booking-trend">
+            {reservations.length > 0
+              ? `${checkedInCount} đang lưu trú · ${pendingCount} chờ xác nhận`
+              : 'Chưa có dữ liệu đặt phòng'}
+          </p>
+
+          <dl className="booking-grid">
+            <div>
+              <dt>Đã nhận phòng</dt>
+              <dd>{reservations.length > 0 ? checkedInCount : '--'}</dd>
+            </div>
+            <div>
+              <dt>Chờ xác nhận</dt>
+              <dd>{reservations.length > 0 ? pendingCount : '--'}</dd>
+            </div>
+            <div>
+              <dt>Trả phòng</dt>
+              <dd>{reservations.length > 0 ? checkedOutCount : '--'}</dd>
+            </div>
+            <div>
+              <dt>Đã hủy</dt>
+              <dd>{reservations.length > 0 ? cancelledCount : '--'}</dd>
+            </div>
+          </dl>
         </article>
       </section>
+
+      <DashboardR06Section onOpenReports={go('reports')} />
 
       <section className="dashboard-bottom">
         <article className="dashboard-panel">
@@ -209,7 +600,7 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
             <table className="activity-table">
               <thead>
                 <tr>
-                  <th scope="col">Giờ</th>
+                  <th scope="col">Ngày</th>
                   <th scope="col">Hoạt động</th>
                   <th scope="col">Khách / nhân viên</th>
                   <th scope="col">Phòng</th>
@@ -217,49 +608,26 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
                 </tr>
               </thead>
               <tbody>
-                <tr>
-                  <td colSpan={5} className="cell-muted">
-                    Chưa có dữ liệu hoạt động
-                  </td>
-                </tr>
+                {recentRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="cell-muted">
+                      Chưa có dữ liệu hoạt động
+                    </td>
+                  </tr>
+                ) : (
+                  recentRows.map((row) => (
+                    <tr key={row.id}>
+                      <td>{row.time}</td>
+                      <td>{row.action}</td>
+                      <td>{row.actor}</td>
+                      <td>{row.room}</td>
+                      <td>{row.status}</td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
-        </article>
-
-        <article className="dashboard-panel">
-          <header className="panel-header">
-            <div>
-              <h2 className="panel-title">Thống kê đặt phòng</h2>
-              <p className="panel-subtitle">Tình hình đặt phòng</p>
-            </div>
-            <PageLink onClick={go('bookings')}>Xem đặt phòng</PageLink>
-          </header>
-
-          <div className="booking-hero">
-            <strong>--</strong>
-            <span>Lượt đặt phòng</span>
-          </div>
-          <p className="booking-trend">Chưa có dữ liệu đặt phòng</p>
-
-          <dl className="booking-grid">
-            <div>
-              <dt>Đã nhận phòng</dt>
-              <dd>--</dd>
-            </div>
-            <div>
-              <dt>Dự kiến đến</dt>
-              <dd>--</dd>
-            </div>
-            <div>
-              <dt>Trả phòng</dt>
-              <dd>--</dd>
-            </div>
-            <div>
-              <dt>Đã hủy</dt>
-              <dd>--</dd>
-            </div>
-          </dl>
         </article>
       </section>
     </div>
@@ -271,9 +639,38 @@ export default function AdminLayout({
   onNavigate,
   children,
 }) {
+  const { user, isAuthenticated, logout } = useAuth();
+  const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
   const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const navRef = useRef(null);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const displayName = user?.full_name || user?.email || 'Tài khoản';
+  const roleText = user?.role || (Array.isArray(user?.roles) ? user.roles[0] : '') || 'Chưa đăng nhập';
+  const initials = displayName
+    .trim()
+    .split(/\s+/)
+    .slice(-1)[0]
+    ?.charAt(0)
+    .toUpperCase() || '--';
+
+  const handleLogout = () => {
+    logout();
+    setUserMenuOpen(false);
+    navigate('/login');
+  };
 
   const activeItem = menuItems.find(item => item.id === activePage);
 
@@ -405,13 +802,53 @@ export default function AdminLayout({
 
             <span className="admin-hotel-name">HMS</span>
 
-            <div className="admin-user">
-              <div className="admin-avatar">--</div>
-              <div className="admin-user-text">
-                <strong>Tài khoản</strong>
-                <small>Chưa có thông tin</small>
-              </div>
-              <Icon name="chevron" size={14} />
+            <div className="admin-user-wrap" ref={userMenuRef}>
+              <button
+                type="button"
+                className="admin-user-btn"
+                onClick={() => setUserMenuOpen((prev) => !prev)}
+                aria-expanded={userMenuOpen}
+                aria-haspopup="menu"
+              >
+                <div className="admin-avatar">{initials}</div>
+                <div className="admin-user-text">
+                  <strong>{displayName}</strong>
+                  <small>{roleText}</small>
+                </div>
+                <Icon name="chevron" size={14} />
+              </button>
+
+              {userMenuOpen && (
+                <div className="admin-user-dropdown" role="menu">
+                  {isAuthenticated && user ? (
+                    <>
+                      <div className="admin-user-dropdown-head">
+                        <strong>{user.full_name || 'Quản trị viên'}</strong>
+                        <span>{user.email}</span>
+                        <span className="admin-user-role-tag">{roleText}</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="admin-user-action danger"
+                        onClick={handleLogout}
+                      >
+                        Đăng xuất
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      className="admin-user-action"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        navigate('/login');
+                      }}
+                    >
+                      Đăng nhập
+                    </button>
+                  )}
+                </div>
+              )}
             </div>
           </div>
         </header>

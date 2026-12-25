@@ -1,14 +1,14 @@
 /* ===== STAFF LAYOUT (ĐỒNG BỘ PHONG CÁCH & CHUYỂN ĐỘNG VỚI ADMIN) ===== */
 
 .staff-layout {
-  --brand-dark: #1c2b36;
-  --brand: #2b6a7a;
-  --brand-light: #4f93a3;
-  --brand-soft: #a8cdd6;
-  --surface: #f3f4ef;
-  --border: #e3e7e4;
-  --text-main: #1d2a33;
-  --text-muted: #6b7a85;
+  --brand-dark: #111318;
+  --brand: #5c432c;
+  --brand-light: #c5a059;
+  --brand-soft: #efe9dc;
+  --surface: #f4f2ee;
+  --border: #e4ded2;
+  --text-main: #1c1917;
+  --text-muted: #6b655c;
 
   --sidebar-collapsed: 76px;
   --sidebar-expanded: 250px;
@@ -17,9 +17,12 @@
 
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--surface);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(197, 160, 89, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 92% 18%, rgba(92, 67, 44, 0.08) 0%, transparent 38%),
+    linear-gradient(180deg, #f7f4ee 0%, #efebe2 100%);
   color: var(--text-main);
-  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  font-family: 'Inter', 'Be Vietnam Pro', system-ui, sans-serif;
 }
 
 .staff-layout,
@@ -38,7 +41,8 @@
 
   width: var(--sidebar-collapsed);
   padding: 20px var(--rail-padding);
-  background: var(--brand-dark);
+  background: linear-gradient(180deg, #111318 0%, #1c1814 100%);
+  border-right: 1px solid rgba(197, 160, 89, 0.22);
   color: #ffffff;
 
   display: flex;
