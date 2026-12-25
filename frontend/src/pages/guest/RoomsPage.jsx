@@ -365,13 +365,6 @@ export default function RoomsPage() {
           </div>
         </div>
       )}
-
-      <footer className="home-footer">
-        <span>
-          <strong style={{ color: 'var(--hotel-gold)', fontFamily: 'var(--font-serif)' }}>HMS Demo Hotel</strong> — Hệ thống đặt phòng khách sạn trực tuyến
-        </span>
-        <span>Hotline: 0240000000 • 1 Pho Demo, Ha Noi</span>
-      </footer>
     </div>
   );
 }
