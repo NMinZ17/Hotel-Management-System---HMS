@@ -1,0 +1,32 @@
+.admin-reveal {
+  opacity: 0;
+  transform: translateY(18px) scale(0.99);
+  transition:
+    opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+  will-change: opacity, transform;
+}
+
+.admin-reveal.visible {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .admin-reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+}
+.admin-reveal {
+  height: 100%;
+}
+
+.admin-reveal > .staff-stat-card,
+.admin-reveal > .dashboard-card,
+.admin-reveal > .staff-dashboard-panel,
+.admin-reveal > .dashboard-panel {
+  height: 100%;
+}
