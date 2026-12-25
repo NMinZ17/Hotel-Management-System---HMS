@@ -70,6 +70,22 @@ export default function ProfilePage() {
 
       <div className="profile-layout">
         <aside className="profile-card" style={{ height: 'fit-content' }}>
+          <div style={{ textAlign: 'center', paddingBottom: 18, marginBottom: 16, borderBottom: '1px solid var(--hotel-border)' }}>
+            <div className="avatar-circle avatar-lg">
+              {(form.full_name || form.email || 'K').trim().split(/\s+/).pop().charAt(0).toUpperCase()}
+            </div>
+            <div style={{ fontFamily: 'var(--font-serif)', fontSize: 18, fontWeight: 600, color: 'var(--hotel-text-heading)' }}>
+              {form.full_name || 'Khách hàng'}
+            </div>
+            <div style={{ fontSize: 12.5, color: 'var(--hotel-muted)', marginTop: 2 }}>
+              {form.email}
+            </div>
+            {form.phone && (
+              <div style={{ fontSize: 12.5, color: 'var(--hotel-muted)', marginTop: 2 }}>
+                {form.phone}
+              </div>
+            )}
+          </div>
           <button
             type="button"
             className={`profile-tab-btn ${activeTab === 'info' ? 'active' : ''}`}
