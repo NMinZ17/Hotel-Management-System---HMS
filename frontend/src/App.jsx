@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import AdminApp from './pages/Admin/AdminPages';
 import StaffPages from './pages/staff/StaffPages';
 import './App.css';
+import SiteFooter from './pages/guest/SiteFooter';
 
 const getCurrentUser = () => {
   try {
@@ -37,6 +38,12 @@ const StaffRoute = ({ children }) => {
     return <Navigate to="/rooms" replace />;
   }
   return children;
+};
+
+const getInitials = (nameOrEmail) => {
+  if (!nameOrEmail) return 'K';
+  const parts = String(nameOrEmail).trim().split(/\s+/);
+  return parts[parts.length - 1].charAt(0).toUpperCase();
 };
 
 const Layout = () => {
@@ -74,7 +81,7 @@ const Layout = () => {
   const isStaffOrAdmin = isStaffUser(currentUser);
 
   return (
-    <div>
+    <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
       <header className="top-navbar">
         <div className="nav-left">
           <Link to="/rooms" className="nav-brand">
@@ -106,6 +113,9 @@ const Layout = () => {
                 className="nav-user-trigger"
                 onClick={() => setMenuOpen((prev) => !prev)}
               >
+                <span className="avatar-circle avatar-sm">
+                  {getInitials(currentUser.full_name || currentUser.email)}
+                </span>
                 <span>{currentUser.full_name || currentUser.email}</span>
                 <span>▾</span>
               </button>
@@ -157,9 +167,10 @@ const Layout = () => {
         </div>
       </header>
 
-      <main>
+      <main style={{ flex: 1 }}>
         <Outlet />
       </main>
+      <SiteFooter/>
     </div>
   );
 };
