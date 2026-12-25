@@ -5,6 +5,9 @@
 
 BEGIN;
 
+DROP TRIGGER IF EXISTS trg_sync_reservation_room_cancel ON reservation;
+DROP FUNCTION IF EXISTS fn_sync_reservation_room_cancel();
+
 DROP TABLE IF EXISTS audit_event CASCADE;
 DROP TABLE IF EXISTS guest_review CASCADE;
 DROP TABLE IF EXISTS service_order_item CASCADE;

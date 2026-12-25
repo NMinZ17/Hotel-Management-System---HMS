@@ -3,7 +3,7 @@ import axios from 'axios';
 const rawBaseUrl =
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_API_BASE_URL ||
-  'http://localhost:8000';
+  (import.meta.env.DEV ? 'http://localhost:8000' : '');
 const normalizedBaseUrl = rawBaseUrl.replace(/\/api\/?$/, '').replace(/\/+$/, '');
 
 const apiClient = axios.create({
@@ -112,6 +112,7 @@ export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
   getMe: () => apiClient.get('/api/auth/me'),
+  updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
 };
 
 // 2. API Phòng & Tìm phòng trống
@@ -148,17 +149,62 @@ export const invoiceApi = {
 export const receptionApi = {
   searchReservations: (params) => apiClient.get('/api/reservations', { params }),
   getReservationDetail: (id) => apiClient.get(`/api/reservations/${id}`),
-  checkIn: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-in`, payload),
-  checkOut: (id, payload = {}) => apiClient.post(`/api/reservations/${id}/check-out`, payload),
+  checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
 };
 
-export const folioApi = {
-  getMyFolio: (reservationId) =>
-    apiClient.get('/api/folios/my', {
-      params: reservationId ? { reservation_id: reservationId } : undefined,
-    }),
-  getByReservation: (reservationId) => apiClient.get(`/api/reservations/${reservationId}/folio`),
-  recordPayment: (folioId, payload) => apiClient.post(`/api/folios/${folioId}/payments`, payload),
+export const serviceApi = {
+  getCatalog: () => apiClient.get('/api/services'),
+  getOrders: (params) => apiClient.get('/api/service-orders', { params }),
+  createOrder: (payload) => apiClient.post('/api/service-orders', payload),
+};
+
+export const reviewApi = {
+  getByStay: (stayId) => apiClient.get('/api/reviews', { params: { stay_id: stayId } }),
+  create: (payload) => apiClient.post('/api/reviews', payload),
+};
+
+// 5. API Dịch vụ bổ sung (Tuần 4)
+export const serviceOrderApi = {
+  list: (params) => apiClient.get('/api/service-orders', { params }),
+  listCatalog: (params) => apiClient.get('/api/services', { params }),
+  create: (payload) => apiClient.post('/api/service-orders', payload),
+  assign: (orderId, payload) => apiClient.post(`/api/service-orders/${orderId}/assign`, payload),
+  claim: (orderId) => apiClient.post(`/api/service-orders/${orderId}/claim`),
+  complete: (orderId) => apiClient.post(`/api/service-orders/${orderId}/complete`),
+  cancel: (orderId, payload) => apiClient.post(`/api/service-orders/${orderId}/cancel`, payload),
+};
+
+// 6. API Dọn phòng & Bảo trì (Tuần 4)
+export const housekeepingApi = {
+  list: (params) => apiClient.get('/api/housekeeping-tasks', { params }),
+  create: (payload) => apiClient.post('/api/housekeeping-tasks', payload),
+  assign: (taskId, payload) => apiClient.post(`/api/housekeeping-tasks/${taskId}/assign`, payload),
+  start: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/start`),
+  complete: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/complete`),
+  cancel: (taskId) => apiClient.post(`/api/housekeeping-tasks/${taskId}/cancel`),
+  updateRoomStatus: (roomId, payload) =>
+    apiClient.patch(`/api/rooms/${roomId}/housekeeping-status`, payload),
+};
+
+export const maintenanceApi = {
+  list: (params) => apiClient.get('/api/maintenance-tickets', { params }),
+  create: (payload) => apiClient.post('/api/maintenance-tickets', payload),
+  assign: (ticketId, payload) =>
+    apiClient.post(`/api/maintenance-tickets/${ticketId}/assign`, payload),
+  start: (ticketId) => apiClient.post(`/api/maintenance-tickets/${ticketId}/start`),
+  resolve: (ticketId, payload) =>
+    apiClient.post(`/api/maintenance-tickets/${ticketId}/resolve`, payload),
+  close: (ticketId) => apiClient.post(`/api/maintenance-tickets/${ticketId}/close`),
+};
+
+// 7. API Báo cáo Admin R01-R06 (Tuần 4-5, theo docs/REPORT_FORMULAS_R01_R06.md)
+export const reportApi = {
+  getOccupancy: (params) => apiClient.get('/api/v1/reports/r01-occupancy', { params }),
+  getRevenue: (params) => apiClient.get('/api/v1/reports/r02-revenue', { params }),
+  getBillingCashflow: (params) => apiClient.get('/api/v1/reports/r03-billing-cashflow', { params }),
+  getBookingFunnel: (params) => apiClient.get('/api/v1/reports/r04-booking-funnel', { params }),
+  getServices: (params) => apiClient.get('/api/v1/reports/r05-services', { params }),
+  getOperationsCsat: (params) => apiClient.get('/api/v1/reports/r06-operations-csat', { params }),
 };
 
 export default apiClient;

@@ -59,21 +59,24 @@ WITH active_rooms AS (
       AND r.maintenance_status <> 'OUT_OF_ORDER'
       AND ($3::bigint IS NULL OR r.room_type_id = $3)
 ),
+valid_bookings AS (
+    SELECT rr.room_id, rr.check_in_date, rr.check_out_date
+    FROM reservation_room rr
+    JOIN reservation res ON res.reservation_id = rr.reservation_id
+    WHERE rr.is_cancelled = FALSE
+      AND res.status IN ('CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT')
+      AND rr.check_in_date < $2::date
+      AND rr.check_out_date > $1::date
+),
 occupied AS (
     SELECT
         ar.room_type_id,
         COALESCE(SUM(
-            GREATEST(0, LEAST(rr.check_out_date, $2::date) - GREATEST(rr.check_in_date, $1::date))
+            GREATEST(0, LEAST(vb.check_out_date, $2::date) - GREATEST(vb.check_in_date, $1::date))
         ), 0) AS occupied_nights
     FROM active_rooms ar
-    LEFT JOIN reservation_room rr
-      ON rr.room_id = ar.room_id
-     AND rr.is_cancelled = FALSE
-     AND rr.check_in_date < $2::date
-     AND rr.check_out_date > $1::date
-    LEFT JOIN reservation res
-      ON res.reservation_id = rr.reservation_id
-     AND res.status IN ('CONFIRMED', 'CHECKED_IN', 'CHECKED_OUT')
+    LEFT JOIN valid_bookings vb
+      ON vb.room_id = ar.room_id
     GROUP BY ar.room_type_id
 )
 SELECT

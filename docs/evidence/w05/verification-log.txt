@@ -1,0 +1,40 @@
+=== W05 VERIFICATION LOG (Docker VM1 -> VM2) ===
+Date: 2026-12-12
+
+[1] Frontend Production Build:
+$ npm --prefix frontend run build
+✓ 126 modules transformed.
+dist/index.html                   0.47 kB │ gzip:   0.30 kB
+dist/assets/index-BTKc-tD5.css   50.06 kB │ gzip:   9.67 kB
+dist/assets/index-_ZtPCkyz.js   483.19 kB │ gzip: 141.14 kB
+✓ built in 455ms
+
+[2] NGINX Config Test on vm1:
+$ docker exec vm1 nginx -t
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: configuration file /etc/nginx/nginx.conf test is successful
+
+[3] Home & Deep SPA URLs (SPA Fallback):
+$ curl -sI http://localhost/ | head -n 1
+HTTP/1.1 200 OK
+$ curl -sI http://localhost/Admin | head -n 1
+HTTP/1.1 200 OK
+$ curl -sI http://localhost/staff/services | head -n 1
+HTTP/1.1 200 OK
+$ curl -sI http://localhost/rooms/101 | head -n 1
+HTTP/1.1 200 OK
+
+[4] Static JS Asset:
+$ curl -sI http://localhost/assets/index-_ZtPCkyz.js
+HTTP/1.1 200 OK
+Content-Type: application/javascript
+Content-Length: 483192
+
+[5] Reverse Proxy /api/ -> vm2:8000:
+$ curl -s http://localhost/api/v1/health
+{"status": "ok", "proxied_from": "vm2:8000", "path": "/api/v1/health", "x_real_ip": "::1"}
+$ curl -s http://localhost/api/v1/reports/r01-occupancy
+{"status": "ok", "proxied_from": "vm2:8000", "path": "/api/v1/reports/r01-occupancy", "x_real_ip": "::1"}
+
+[6] Regression 3 vai trò (Guest, Staff, Admin) & Đối chiếu SQL:
+- Trạng thái: Blocked (chờ merge/khởi chạy backend FastAPI từ origin/Minh-Nhật + PostgreSQL trên vm2).

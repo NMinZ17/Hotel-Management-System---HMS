@@ -78,3 +78,91 @@ WHERE room_id = 201
 > *Đã kiểm thử thực tế T01–T05 trên hms_test (HMS-W3-THU).*
 
 <!-- HMS-W3-THU: verified T01-T05 specification -->
+
+---
+
+# Đặc tả kiểm thử Tuần 4 – Dịch vụ, Quyền sở hữu, Thanh toán & Check-out đồng thời (T06–T08)
+
+**Mã công việc:** HMS-W4-THU  
+**Issue:** [#17](https://github.com/NMinZ17/Hotel-Management-System---HMS/issues/17)  
+**Người phụ trách:** Đỗ Thị Thanh Thư  
+**Reviewer:** `maingoclinh1681`  
+**Phụ thuộc:** `HMS-W4-MINH` (Issue #14 — API `/api/service-orders`, `/api/housekeeping-tasks`, `/api/maintenance-tickets`), `HMS-W3-MINH` (PR #37 — `stays.py`, `billing.py`), `HMS-W3-TRANG` (`week3_financial_checks.sql`, `V002__hardening_constraints.sql`)
+
+---
+
+## 4. Hợp đồng kiểm thử Tuần 4 & Bất biến giao dịch
+
+1. **Thứ tự khóa chống deadlock & tính phí dịch vụ 1 lần (`T06`):**
+   - Khi hoàn thành đơn dịch vụ (`POST /api/service-orders/{id}/complete`), Backend phải khóa `folio` (`SELECT ... FOR UPDATE`) trước `service_order`, kiểm tra `folio.status = 'OPEN'`, sau đó chèn `folio_item` với `source_key` duy nhất (ví dụ `SO:{service_order_id}` hoặc `SOI:{service_order_item_id}` — được gia cố bởi unique index `uq_folio_item_folio_source_key` và `uq_service_order_item_folio_item`), cập nhật `service_order.status = 'COMPLETED'`, `completed_at` và `audit_event` trong cùng 1 transaction.
+2. **Quyền sở hữu ở tầng API (`T07`):**
+   - Frontend (`/staff/services`, `/staff/housekeeping`) khóa nút thao tác dựa trên so sánh `assignee_id` / `assigned_to` / `staff_id` với `employee_id` của tài khoản đang đăng nhập.
+   - Tuy nhiên, quyền an toàn bắt buộc phải được backend kiểm tra tại API (`403 Forbidden`) để chặn request gửi trực tiếp bằng cURL/script từ nhân viên không được phân công hoặc từ `GUEST`.
+3. **Chốt hóa đơn & Thanh toán lặp (`T08`):**
+   - Đối chiếu `backend/app/services/billing.py` (`origin/Minh-Nhật`): `record_payment` sử dụng `transaction_ref` kết hợp `uq_payment_transaction_ref` để xử lý lặp idempotent (`idempotent_replay: true`), đồng thời chặn `INVOICE_ALREADY_PAID` và `OVERPAYMENT` bằng `409 Conflict`.
+4. **Check-out đồng thời hoàn thành dịch vụ:**
+   - Đối chiếu `backend/app/services/stays.py` (`origin/Minh-Nhật`): `check_out` kiểm tra `open_services` (`so.status IN ('PENDING', 'IN_PROGRESS')` → `409 OPEN_SERVICE_ORDERS`), kiểm tra tổng hóa đơn khớp với tổng `folio` mới nhất (`409 INVOICE_STALE`), và kiểm tra đã thanh toán đủ (`409 PAYMENT_REQUIRED`).
+
+---
+
+## 5. Chi tiết kịch bản kiểm thử Tuần 4 (T06–T08 & Ca đồng thời)
+
+| Mã | Tên kịch bản | Đầu vào & Cách thực hiện | Kết quả kỳ vọng (HTTP & DB) |
+|---|---|---|---|
+| **T06** | **Hoàn thành dịch vụ lặp (Idempotent)** | 1) Tạo `stay` đang `CHECKED_IN` (`folio.status = 'OPEN'`) và `service_order` #X (`status = 'IN_PROGRESS'`, `assigned_to = staff_A`, gồm 1 món `An sang`, SL `2`, đơn giá `120.000`).<br>2) Dùng token `staff_A` gọi `POST /api/service-orders/{id}/complete` **lần 1**.<br>3) Gọi tiếp `POST /api/service-orders/{id}/complete` **lần 2** (hoặc bắn 2 luồng đồng thời qua `threading.Barrier(2)`). | - Lần 1: `200 OK`, `service_order.status = 'COMPLETED'`, `completed_at` khác NULL.<br>- Lần 2: `200 OK` (idempotent replay) hoặc `409 Conflict` nếu backend từ chối chuyển trạng thái lặp, nhưng **không bao giờ** sinh thêm dòng `folio_item`.<br>- DB: Bảng `folio_item` có **đúng 1 dòng** phí `240.000` gắn với đơn dịch vụ #X (`uq_service_order_item_folio_item` & `uq_folio_item_folio_source_key` không bị trùng). |
+| **T07** | **Quyền sở hữu công việc (Ownership)** | 1) Giao `service_order` #X, `housekeeping_task` #Y, `maintenance_ticket` #Z cho `staff_A` (`employee_id = A`).<br>2) Đăng nhập bằng `staff_B` (`employee_id = B`, `B <> A`) trên UI `/staff/services` và `/staff/housekeeping` → quan sát nút thao tác.<br>3) Gửi trực tiếp HTTP API bằng token `staff_B` tới `/complete`, `/start`, `/resolve`, `/cancel` của các bản ghi thuộc `staff_A`.<br>4) Gửi token `GUEST` tới các endpoint staff và `/api/v1/reports/*`. | - UI: Toàn bộ nút `Nhận xử lý`, `Hoàn thành`, `Hủy`, `Bắt đầu`, `Đã khắc phục`, `Đóng phiếu` trên việc của `staff_A` bị **khóa (`disabled`)** kèm thông báo giao cho nhân viên khác.<br>- API: Trả **`403 Forbidden`** cho `staff_B` (khi chưa phải người được giao) và cho `GUEST`.<br>- DB: Trạng thái các bản ghi và `folio_item` **không thay đổi**. |
+| **T08** | **Chốt hóa đơn & Thanh toán lặp** | **T08a (Xuất hóa đơn lặp):** Gọi `POST /api/folios/{folio_id}/invoices` **2 lần** liên tiếp khi `folio` không phát sinh thay đổi.<br>**T08b (Thanh toán lặp cùng `transaction_ref`):** Gọi `POST /api/invoices/{invoice_id}/payments` **2 lần** (hoặc 2 luồng đồng thời) với cùng `{"amount": <gross>, "method": "TRANSFER", "transaction_ref": "TXN-T08-001"}`.<br>**T08c (Thanh toán lặp khác `transaction_ref` khi đã `PAID`):** Gửi thêm 1 payment mới `transaction_ref = "TXN-T08-002"`. | - **T08a:** Chỉ tồn tại **1** hóa đơn hiệu lực (`status <> 'VOID'`); không nhân bản hóa đơn.<br>- **T08b:** Lần 1 `200 OK` (`idempotent_replay: false`, `invoice.status = 'PAID'`); lần 2 `200 OK` (`idempotent_replay: true`); DB chỉ có **1 dòng `payment`**.<br>- **T08c:** Trả **`409 Conflict`** (`detail.code = INVOICE_ALREADY_PAID`); tổng `SUM(payment.amount) == gross_total`. |
+| **T08-CC** *(Ca đồng thời)* | **Check-out đồng thời Hoàn thành dịch vụ** | **Tiền điều kiện:** `stay` đang `CHECKED_IN` (phòng `201`), đã xuất hóa đơn tiền phòng và thanh toán đủ hóa đơn cũ, nhưng vẫn còn `service_order` #X ở trạng thái `IN_PROGRESS` (chưa ghi phí vào folio).<br>**Thực thi:** Dùng 2 luồng HTTP đồng bộ bằng `threading.Barrier(2)`:<br>- **Luồng 1 (Lễ tân):** `POST /api/stays/{stay_id}/check-out`.<br>- **Luồng 2 (Nhân viên dịch vụ được giao):** `POST /api/service-orders/{id}/complete`. | **Một trong hai kết quả an toàn sau (không mất phí, không đóng folio sai):**<br>- **Trường hợp A (Check-out khóa trước):** Luồng 1 gặp đơn `IN_PROGRESS` → trả **`409 Conflict` (`OPEN_SERVICE_ORDERS`)**, không đóng `stay`/`folio`. Luồng 2 hoàn thành dịch vụ #X (`200 OK`) và ghi phí vào `folio` đang `OPEN`.<br>- **Trường hợp B (Hoàn thành dịch vụ khóa trước):** Luồng 2 hoàn thành dịch vụ #X và ghi phí vào `folio`. Luồng 1 vào sau → phát hiện hóa đơn cũ lệch tổng `folio` mới → trả **`409 Conflict` (`INVOICE_STALE`)**.<br>- **Sau đó:** Cập nhật lại hóa đơn, thu bổ sung đúng phần phí dịch vụ và gọi `check-out` lại → `200 OK`, phòng chuyển `DIRTY` (giữ nguyên `maintenance_status`), tạo đúng 1 `housekeeping_task` `PENDING`. |
+
+---
+
+## 6. Câu lệnh SQL xác nhận Tuần 4
+
+```sql
+-- 1) T06: Kiểm tra không có service_order_item nào ghi trùng folio_item_id hoặc nhân đôi phí trên folio
+SELECT folio_item_id, COUNT(*) AS so_lan_tham_chieu
+FROM service_order_item
+WHERE folio_item_id IS NOT NULL
+GROUP BY folio_item_id
+HAVING COUNT(*) > 1;
+
+SELECT f.folio_id, fi.source_key, COUNT(*) AS so_dong
+FROM folio_item fi
+JOIN folio f ON f.folio_id = fi.folio_id
+WHERE fi.source_key IS NOT NULL
+GROUP BY f.folio_id, fi.source_key
+HAVING COUNT(*) > 1;
+
+-- 2) T08: Kiểm tra hóa đơn PAID không bị thu thừa hoặc thu thiếu (sai_lech = 0)
+SELECT
+    i.invoice_id,
+    i.invoice_number,
+    i.status,
+    (i.subtotal - i.discount_total + i.tax_amount) AS gross_total,
+    COALESCE(SUM(p.amount), 0) AS collected_total,
+    (i.subtotal - i.discount_total + i.tax_amount) - COALESCE(SUM(p.amount), 0) AS sai_lech
+FROM invoice i
+LEFT JOIN payment p ON p.invoice_id = i.invoice_id
+WHERE i.status IN ('ISSUED', 'PARTIAL', 'PAID')
+GROUP BY i.invoice_id, i.invoice_number, i.status, i.subtotal, i.discount_total, i.tax_amount
+ORDER BY i.invoice_id;
+
+-- 3) Ca đồng thời Check-out + Service Order: không có stay CHECKED_OUT nào còn service_order chưa xong hoặc folio còn OPEN
+SELECT s.stay_id, s.status AS stay_status, f.folio_id, f.status AS folio_status,
+       so.service_order_id, so.status AS service_status
+FROM stay s
+JOIN folio f ON f.stay_id = s.stay_id
+LEFT JOIN stay_room sr ON sr.stay_id = s.stay_id
+LEFT JOIN service_order so ON so.stay_room_id = sr.stay_room_id
+WHERE s.status = 'CHECKED_OUT'
+  AND (f.status <> 'CLOSED' OR so.status IN ('PENDING', 'IN_PROGRESS'));
+
+-- 4) Kiểm tra tách biệt trạng thái phòng sau check-out (housekeeping_status = DIRTY nhưng maintenance_status độc lập)
+SELECT r.room_id, r.room_number, r.housekeeping_status, r.maintenance_status,
+       ht.task_id, ht.status AS hk_task_status, ht.assigned_to
+FROM room r
+LEFT JOIN housekeeping_task ht ON ht.room_id = r.room_id
+ORDER BY r.room_id, ht.task_id DESC;
+```
+
+<!-- HMS-W4-THU: added T06-T08 & concurrent check-out specifications -->
