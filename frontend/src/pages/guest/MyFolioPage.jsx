@@ -202,7 +202,7 @@ export default function MyFolioPage() {
     return (
       <div className="main-container">
         <div style={cardStyle}>
-          <h1 style={{ color: '#0f172a' }}>Folio & Hóa đơn của tôi</h1>
+          <h1 style={{ color: '#0f172a' }}>Folio</h1>
           <p style={{ margin: '12px 0', color: '#334155' }}>Vui lòng đăng nhập để xem chi tiết hóa đơn lưu trú.</p>
           <Link to="/login" style={{ color: '#2563eb', fontWeight: 600 }}>
             Đi đến trang Đăng nhập →
@@ -214,8 +214,15 @@ export default function MyFolioPage() {
 
   return (
     <div className="main-container" style={{ maxWidth: 1000, margin: '24px auto', padding: '0 16px' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
-        <h1 style={{ color: '#0f172a', margin: 0 }}>Hóa đơn của tôi</h1>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20, flexWrap: 'wrap', gap: 12 }}>
+        <div>
+          <h1 className="luxury-section-title" style={{ textAlign: 'left', margin: 0 }}>
+            HÓA ĐƠN CỦA TÔI
+          </h1>
+          <p className="luxury-section-subtitle" style={{ textAlign: 'left', margin: '6px 0 0' }}>
+            Theo dõi chi tiết lưu trú, dịch vụ đã gọi và thanh toán
+          </p>
+        </div>
         <button
           type="button"
           onClick={loadData}
