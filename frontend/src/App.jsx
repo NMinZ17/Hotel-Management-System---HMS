@@ -85,7 +85,11 @@ const Layout = () => {
       <header className="top-navbar">
         <div className="nav-left">
           <Link to="/rooms" className="nav-brand">
-            <span className="nav-logo-badge">HMS</span>
+            <img
+              src="/logo_hms.png"
+              alt="HMS Hotel Logo"
+              className="nav-logo-img"
+            />
             <span>HMS Demo Hotel</span>
           </Link>
 

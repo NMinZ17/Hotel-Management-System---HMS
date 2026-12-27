@@ -41,15 +41,15 @@
   letter-spacing: 0.5px;
 }
 
-.nav-logo-badge {
-  border: 1.5px solid var(--hotel-gold);
-  color: var(--hotel-gold);
-  padding: 3px 9px;
-  border-radius: 3px;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 1.5px;
+.nav-logo-img {
+  width: 36px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 50%;
+  background-color: #ffffff;
+  border: 1.5px solid #c5a059;
+  padding: 2px;
+  display: block;
 }
 
 .nav-links {
@@ -743,7 +743,7 @@
   cursor: pointer;
 }
 
-/* ================= FOOTER 4 cột ================= */
+/* ================= FOOTER 5 cột ================= */
 .site-footer {
   margin-top: auto;
   background-color: var(--hotel-dark);
@@ -853,6 +853,31 @@
   color: #9ca3af;
 }
 
+.footer-socials {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+}
+
+.footer-social-link {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  transition: all 0.2s ease;
+}
+
+.footer-social-link:hover {
+  color: #c5a059;
+  border-color: #c5a059;
+  transform: translateY(-2px);
+}
+
 /* ================= EMPTY STATE & MẸO ================= */
 .empty-state-box {
   padding: 40px 24px;
@@ -876,4 +901,188 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
+}
+
+/* ===== Luxury Typography (đồng bộ Rooms, Booking, Folio) ===== */
+.luxury-page-header {
+  text-align: center;
+  margin-bottom: 24px;
+}
+
+.luxury-section-title {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  color: #c5a059;
+  font-size: 2rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin: 0 0 8px;
+}
+
+.luxury-subsection-title {
+  font-family: 'Playfair Display', Georgia, 'Times New Roman', serif;
+  color: #c5a059;
+  font-size: 1.4rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  margin: 28px 0 16px;
+}
+
+.luxury-section-subtitle {
+  color: #64748b;
+  font-size: 0.95rem;
+  margin: 0;
+}
+
+/* ===== Hero Slider (View khách sạn) ===== */
+.hero-slider {
+  width: 100%;
+  margin-bottom: 24px;
+}
+
+.hero-slide-bg {
+  position: relative;
+  width: 100%;
+  height: clamp(500px, 68vh, 680px);
+  background-size: #0f1115;
+  overflow: hidden;
+}
+
+.hero-slide-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.6s ease-in-out;
+  display: block;
+}
+
+.hero-slide-img.active {
+  opacity: 1;
+}
+
+.hero-overlay {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  background: linear-gradient(
+    to right,
+    rgba(15, 23, 42, 0.72) 0%,
+    rgba(15, 23, 42, 0.35) 55%,
+    rgba(15, 23, 42, 0.15) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 40px 6%;
+  color: #ffffff;
+}
+
+.hero-content {
+  max-width: 620px;
+  margin-bottom: 28px;
+}
+
+.hero-tag {
+  display: inline-block;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  color: #c5a059;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.hero-title {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-size: 2.6rem;
+  font-weight: 700;
+  margin: 0 0 12px;
+  color: #ffffff;
+  line-height: 1.2;
+}
+
+.hero-subtitle {
+  font-size: 1rem;
+  color: #e2e8f0;
+  margin: 0 0 20px;
+}
+
+.hero-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-decoration: none;
+  line-height: 1;
+}
+
+.hero-controls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 0.9rem;
+}
+
+.hero-progress {
+  width: 64px;
+  height: 2px;
+  background: rgba(255, 255, 255, 0.35);
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.hero-progress-bar {
+  display: block;
+  height: 100%;
+  background: #c5a059;
+  transition: width 0.3s ease;
+}
+
+.hero-counter {
+  font-weight: 600;
+  letter-spacing: 0.05em;
+}
+
+.hero-controls button {
+  background: transparent;
+  border: none;
+  color: #ffffff;
+  font-size: 1.1rem;
+  cursor: pointer;
+  padding: 2px 6px;
+}
+
+.hero-controls button:hover {
+  color: #c5a059;
+}
+
+/* ===== Booking Recommended Rooms ===== */
+.recommended-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 20px;
+}
+
+.recommended-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 20px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+.recommended-room-type {
+  font-family: 'Playfair Display', Georgia, serif;
+  color: #c5a059;
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+.recommended-meta {
+  color: #475569;
+  font-size: 0.9rem;
+  margin: 0;
 }
