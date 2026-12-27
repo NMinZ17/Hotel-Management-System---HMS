@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchAllRooms } from '../../lib/fetchAllRooms';
 import ReviewAndMapSection from './ReviewAndMapSection';
+import HeroSlider from '../../components/common/HeroSlider';
 
 const ROOM_IMAGES = [
   'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
@@ -119,6 +120,7 @@ export default function RoomsPage() {
 
   return (
     <div>
+      <HeroSlider />
       <main className="main-container">
         <section className="filter-toolbar">
           <div className="filter-left-group">
