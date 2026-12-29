@@ -5,6 +5,8 @@
 
 BEGIN;
 
+DROP VIEW IF EXISTS v_reservation_overview;
+
 DROP TRIGGER IF EXISTS trg_sync_reservation_room_cancel ON reservation;
 DROP FUNCTION IF EXISTS fn_sync_reservation_room_cancel();
 

@@ -367,13 +367,10 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
         return []
     heads = connection.execute(
         """
-        SELECT r.reservation_id, r.status, r.created_at, r.cancelled_at, r.note,
-               s.stay_id, f.folio_id
-        FROM reservation r
-        LEFT JOIN stay s ON s.reservation_id = r.reservation_id
-        LEFT JOIN folio f ON f.stay_id = s.stay_id
-        WHERE r.reservation_id = ANY(%s)
-        ORDER BY r.created_at DESC NULLS LAST, r.reservation_id DESC
+        SELECT reservation_id, status, created_at, cancelled_at, note, stay_id, folio_id
+        FROM v_reservation_overview
+        WHERE reservation_id = ANY(%s)
+        ORDER BY created_at DESC NULLS LAST, reservation_id DESC
         """,
         (reservation_ids,),
     ).fetchall()

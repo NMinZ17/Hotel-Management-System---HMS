@@ -30,6 +30,7 @@ docs/          Hợp đồng API, kế hoạch, hướng dẫn triển khai/back
 createdb -h 127.0.0.1 -p 5432 -U postgres hms_dev
 psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/migrations/V001__init_hms_schema.sql
 psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/migrations/V002__hardening_constraints.sql
+psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/migrations/V003__reservation_overview_view.sql
 psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/seeds/01_master_seed.sql
 psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/seeds/02_dev_fixture.sql
 # Tùy chọn: nạp thêm fixture đối chiếu báo cáo R01–R06

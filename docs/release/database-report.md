@@ -82,3 +82,10 @@ erDiagram
 - **Backup/Restore (`hms_bench` → `hms_bench_restore`):** Đã kiểm chứng theo [`docs/deployment/backup-restore.md`](../deployment/backup-restore.md), dùng `pg_dump` / `pg_restore` bản 17 khớp server `17.11`. Chi tiết ghi tại [`durability-and-acceptance-log.md`](../evidence/w06/durability-and-acceptance-log.md).
 - **Durability (B04):** Kiểm chứng dữ liệu đã `COMMIT` giữ nguyên 100% sau khi restart dịch vụ PostgreSQL bằng [`week6_acceptance_and_durability.sql`](../../database/checks/week6_acceptance_and_durability.sql).
 - **Báo cáo R01–R06 (B03):** Đã đối chiếu trên fixture nhiều `folio_item` và nhiều `payment` tại [`r01_r06_expected_results.md`](../evidence/w04/r01_r06_expected_results.md), không phát sinh nhân bản tổng tiền.
+
+## ERD, data dictionary, and SQL queries
+
+- ERD: [`database/ERD.md`](../../database/ERD.md).
+- Column definitions and constraints: [`docs/data_dictionary.md`](../data_dictionary.md).
+- Eight SQL queries connected to APIs, screens, and reports: [`database/queries.sql`](../../database/queries.sql).
+- `v_reservation_overview` is used by the reservation API and is created by V001 (fresh install) and V003 (existing databases).

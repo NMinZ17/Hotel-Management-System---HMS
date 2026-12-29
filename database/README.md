@@ -13,3 +13,16 @@ psql -h 127.0.0.1 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/seed.sql
 ```
 
 Đổi tài khoản và cổng theo PostgreSQL trên máy. Database phát triển hiện tại của Minh dùng cổng `55441` và đã có dữ liệu; không cần nạp lại. Xem [cài và chạy backend](../docs/backend-week1.md).
+
+## Database design and SQL queries
+
+- [ERD for all 28 tables](ERD.md) and the [data dictionary](../docs/data_dictionary.md) describe the current schema.
+- [Eight business queries](queries.sql) cover availability, revenue, guest activity, occupancy, ranking, pagination, operations, and reconciliation.
+- [Query catalog](QUERY_CATALOG.md) records the purpose, inputs, and output shape for each query.
+- The reservation API in `backend/app/services/booking.py` reads `v_reservation_overview`. V001 creates it for fresh databases; V003 adds it to existing databases without resetting data. Roll back only V003 with `migrations/V003__reservation_overview_view_rollback.sql`.
+
+For a database that already applied V001/V002, run this migration in place:
+
+```powershell
+psql -h 127.0.0.1 -p 5432 -U postgres -d hms_dev -v ON_ERROR_STOP=1 -f database/migrations/V003__reservation_overview_view.sql
+```
