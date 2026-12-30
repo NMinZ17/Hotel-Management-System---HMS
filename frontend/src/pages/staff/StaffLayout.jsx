@@ -26,6 +26,18 @@ function getUserRoles(user) {
   return roles;
 }
 
+function getStaffInitials(nameOrEmail) {
+  const cleaned = String(nameOrEmail || '')
+    .replace(/\(.*?\)/g, '')
+    .trim();
+  if (!cleaned) return 'NV';
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
 export default function StaffLayout() {
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
@@ -160,12 +172,14 @@ export default function StaffLayout() {
           </div>
 
           <div className="staff-account">
-            <div className="staff-avatar">NV</div>
+            <div className="staff-avatar">
+              {getStaffInitials(user?.full_name || user?.email)}
+            </div>
             <div>
               <strong>
                 {user?.full_name || user?.email || 'Nhân viên'}
               </strong>
-              <small>Staff</small>
+              <small>{user?.role || 'Staff'}</small>
             </div>
 
             {isAuthenticated && (

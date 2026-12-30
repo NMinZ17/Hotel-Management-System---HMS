@@ -77,7 +77,7 @@ export const REPORT_TABS = [
   { code: 'R03', label: 'Công nợ' },
   { code: 'R04', label: 'Đặt phòng' },
   { code: 'R05', label: 'Dịch vụ' },
-  { code: 'R06', label: 'Vận hành & Hài lòng' },
+  { code: 'R06', label: 'Vận hành & Đánh giá' },
 ];
 
 export const REPORT_DEFINITIONS = [
@@ -113,9 +113,9 @@ export const REPORT_DEFINITIONS = [
   },
   {
     code: 'R06',
-    title: 'Buồng phòng, Bảo trì & Hài lòng khách',
+    title: 'Buồng phòng, Bảo trì & Đánh giá',
     endpoint: '/api/v1/reports/r06-operations-csat',
-    note: 'Tổng hợp tỷ lệ hoàn thành dọn phòng, thời gian sửa chữa trung bình và điểm hài lòng 1–5 sao.',
+    note: 'Tổng hợp tỷ lệ hoàn thành dọn phòng, thời gian sửa chữa trung bình và điểm đánh giá 1–5 sao.',
   },
 ];
 

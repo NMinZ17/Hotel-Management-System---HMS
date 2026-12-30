@@ -216,8 +216,8 @@ export default function ReportsPage() {
       },
       {
         code: 'R06',
-        name: 'Vận hành & Hài lòng khách',
-        metric: 'Hoàn thành dọn phòng / Điểm hài lòng',
+        name: 'Vận hành & Đánh giá',
+        metric: 'Hoàn thành dọn phòng / Điểm đánh giá',
         value: `${formatPct(reports.R06?.housekeeping?.completion_rate_pct)} / ${formatDecimal(
           reports.R06?.guest_satisfaction?.avg_rating,
           '★'
@@ -416,7 +416,7 @@ export default function ReportsPage() {
           )}`}
         />
         <Stat
-          label="Điểm hài lòng khách"
+          label="Điểm đánh giá"
           value={formatDecimal(r06?.guest_satisfaction?.avg_rating, '★')}
           note={`Hoàn thành dọn phòng: ${formatPct(
             r06?.housekeeping?.completion_rate_pct
@@ -892,9 +892,9 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">Buồng phòng, Bảo trì &amp; Hài lòng khách</h2>
+                <h2 className="panel-title">Buồng phòng, Bảo trì &amp; Đánh giá</h2>
                 <p className="panel-subtitle">
-                  Theo dõi tiến độ dọn phòng, thời gian khắc phục sự cố và mức độ hài lòng của khách lưu trú.
+                  Theo dõi tiến độ dọn phòng, thời gian khắc phục sự cố và đánh giá của khách lưu trú.
                 </p>
               </div>
               <Tag tone={r06 ? 'success' : 'neutral'}>
@@ -1005,7 +1005,7 @@ export default function ReportsPage() {
                       </td>
                     </tr>
                     <tr>
-                      <td>Điểm hài lòng khách</td>
+                      <td>Điểm đánh giá</td>
                       <td className="report-num">
                         {formatDecimal(r06?.guest_satisfaction?.avg_rating, '/ 5')}
                       </td>

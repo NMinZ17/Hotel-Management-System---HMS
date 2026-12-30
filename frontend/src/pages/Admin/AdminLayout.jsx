@@ -239,6 +239,18 @@ function RevenueAreaChart({ series, bookingsSeries, hasLiveData, metricTab, rang
   );
 }
 
+function getAvatarInitials(nameOrEmail, fallback = '--') {
+  const cleaned = String(nameOrEmail || '')
+    .replace(/\(.*?\)/g, '')
+    .trim();
+  if (!cleaned) return fallback;
+  const words = cleaned.split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0].charAt(0)}${words[words.length - 1].charAt(0)}`.toUpperCase();
+  }
+  return cleaned.slice(0, 2).toUpperCase();
+}
+
 function RevenueDonutChart({ roomAmount, serviceAmount }) {
   const rVal = Number(roomAmount) || 0;
   const sVal = Number(serviceAmount) || 0;
@@ -246,35 +258,35 @@ function RevenueDonutChart({ roomAmount, serviceAmount }) {
   const roomPct = total > 0 ? Math.round((rVal / total) * 100) : 81;
   const servicePct = total > 0 ? 100 - roomPct : 19;
 
-  const radius = 54;
+  const radius = 72;
   const circ = 2 * Math.PI * radius;
   const roomDash = (roomPct / 100) * circ;
 
   return (
     <div className="donut-wrap">
       <div className="donut-svg-box">
-        <svg viewBox="0 0 140 140" width="148" height="148" role="img" aria-label="Tỷ trọng doanh thu">
-          <circle cx="70" cy="70" r={radius} fill="none" stroke="#efe9dc" strokeWidth="16" />
+        <svg viewBox="0 0 180 180" width="204" height="204" role="img" aria-label="Tỷ trọng doanh thu">
+          <circle cx="90" cy="90" r={radius} fill="none" stroke="#efe9dc" strokeWidth="16" />
           <circle
-            cx="70"
-            cy="70"
+            cx="90"
+            cy="90"
             r={radius}
             fill="none"
             stroke="#5c432c"
             strokeWidth="16"
             strokeDasharray={`${circ} ${circ}`}
-            transform="rotate(-90 70 70)"
+            transform="rotate(-90 90 90)"
           />
           <circle
-            cx="70"
-            cy="70"
+            cx="90"
+            cy="90"
             r={radius}
             fill="none"
             stroke="#c5a059"
             strokeWidth="16"
             strokeDasharray={`${roomDash} ${circ}`}
             strokeLinecap="round"
-            transform="rotate(-90 70 70)"
+            transform="rotate(-90 90 90)"
           />
         </svg>
         <div className="donut-center">
@@ -659,12 +671,7 @@ export default function AdminLayout({
 
   const displayName = user?.full_name || user?.email || 'Tài khoản';
   const roleText = user?.role || (Array.isArray(user?.roles) ? user.roles[0] : '') || 'Chưa đăng nhập';
-  const initials = displayName
-    .trim()
-    .split(/\s+/)
-    .slice(-1)[0]
-    ?.charAt(0)
-    .toUpperCase() || '--';
+  const initials = getAvatarInitials(user?.full_name || user?.email, '--');
 
   const handleLogout = () => {
     logout();

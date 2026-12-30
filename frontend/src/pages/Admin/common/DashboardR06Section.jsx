@@ -124,7 +124,7 @@ export default function DashboardR06Section({ onOpenReports }) {
     },
     {
       code: 'R06',
-      title: 'Vận hành & Hài lòng khách',
+      title: 'Vận hành & Đánh giá',
       metrics: [
         {
           label: 'Dọn phòng / Thời gian sửa TB',
@@ -134,7 +134,7 @@ export default function DashboardR06Section({ onOpenReports }) {
           )}`,
         },
         {
-          label: 'Điểm hài lòng khách',
+          label: 'Điểm đánh giá',
           value: formatDecimal(data.R06?.guest_satisfaction?.avg_rating, '/ 5 ★'),
         },
       ],
