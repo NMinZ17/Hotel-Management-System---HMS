@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import apiClient from '../../../lib/api.js';
+import { reviewApi } from '../../../lib/api.js';
 import { PageHead, Stat } from '../common/ui.jsx';
 
 const STAR_FILTERS = [
@@ -14,6 +14,7 @@ const STAR_FILTERS = [
 export default function ReviewsPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [deletingId, setDeletingId] = useState(null);
   const [starFilter, setStarFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [banner, setBanner] = useState('');
@@ -21,7 +22,7 @@ export default function ReviewsPage() {
   const loadReviews = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await apiClient.get('/api/reviews');
+      const res = await reviewApi.list({ limit: 200 });
       setRows(Array.isArray(res?.data) ? res.data : []);
       setBanner('');
     } catch (err) {
@@ -38,6 +39,22 @@ export default function ReviewsPage() {
     }, 0);
     return () => clearTimeout(id);
   }, [loadReviews]);
+
+  const handleDelete = async (review) => {
+    if (!window.confirm(`Xóa đánh giá #${review.review_id} của ${review.guest_name || `Khách #${review.guest_id}`}?`)) {
+      return;
+    }
+    setDeletingId(review.review_id);
+    setBanner('');
+    try {
+      await reviewApi.remove(review.review_id);
+      await loadReviews();
+    } catch (err) {
+      setBanner(err?.message || 'Không thể xóa đánh giá.');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -64,7 +81,7 @@ export default function ReviewsPage() {
     <div className="crud-page">
       <PageHead
         title="Đánh giá khách hàng"
-        subtitle="Tổng hợp phản hồi và số sao đánh giá sau lưu trú."
+        subtitle="Tổng hợp phản hồi, số sao đánh giá sau lưu trú và kiểm duyệt."
       >
         <button type="button" className="btn-secondary" onClick={loadReviews} disabled={loading}>
           {loading ? 'Đang tải...' : 'Làm mới'}
@@ -118,12 +135,13 @@ export default function ReviewsPage() {
                 <th scope="col">Số sao</th>
                 <th scope="col">Bình luận</th>
                 <th scope="col">Thời gian</th>
+                <th scope="col">Thao tác</th>
               </tr>
             </thead>
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="cell-muted">
+                  <td colSpan={7} className="cell-muted">
                     {loading ? 'Đang tải đánh giá...' : 'Chưa có đánh giá nào phù hợp.'}
                   </td>
                 </tr>
@@ -136,6 +154,16 @@ export default function ReviewsPage() {
                     <td><strong>{'★'.repeat(Number(r.rating || 0))}</strong> ({r.rating}/5)</td>
                     <td>{r.comment || 'Không có bình luận'}</td>
                     <td>{String(r.created_at || '--').slice(0, 16).replace('T', ' ')}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        disabled={deletingId === r.review_id}
+                        onClick={() => handleDelete(r)}
+                      >
+                        {deletingId === r.review_id ? 'Đang xóa...' : 'Xóa'}
+                      </button>
+                    </td>
                   </tr>
                 ))
               )}

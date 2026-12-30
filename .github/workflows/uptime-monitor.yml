@@ -1,0 +1,46 @@
+name: Uptime & Health Monitoring (Public HTTPS)
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+jobs:
+  monitor:
+    name: Probe HTTPS /api/health, /api/version & /api/rooms
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run HTTPS availability & latency probe
+        env:
+          HMS_DOMAIN: ${{ secrets.HMS_PUBLIC_DOMAIN }}
+        run: |
+          if [ -z "${HMS_DOMAIN}" ]; then
+            echo "Secret HMS_PUBLIC_DOMAIN is not set yet; skipping monitor probe."
+            exit 0
+          fi
+
+          BASE="https://${HMS_DOMAIN}"
+          echo "=== HMS Monitoring Probe ($(date -u '+%Y-%m-%dT%H:%M:%SZ')) ===" | tee monitor.log
+
+          for endpoint in "/" "/api/health" "/api/version" "/api/rooms?limit=3"; do
+            metrics="$(curl -s -o /tmp/resp.out -w "http_code=%{http_code} total_time=%{time_total}s ssl_verify=%{ssl_verify_result}" "${BASE}${endpoint}")"
+            echo "[PROBE] GET ${endpoint} -> ${metrics}" | tee -a monitor.log
+            code="$(echo "${metrics}" | awk '{print $1}' | cut -d= -f2)"
+            if [ "${code}" != "200" ]; then
+              echo "::error::Endpoint ${BASE}${endpoint} returned HTTP ${code}!"
+              exit 1
+            fi
+          done
+
+          echo "--- Active release (/api/version) ---" | tee -a monitor.log
+          curl -fsS "${BASE}/api/version" | tee -a monitor.log
+          echo "" | tee -a monitor.log
+
+      - name: Upload monitoring log artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: hms-monitor-log-${{ github.run_number }}
+          path: monitor.log
+          if-no-files-found: ignore
+          retention-days: 14

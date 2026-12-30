@@ -3,34 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 
-const DEMO_ACCOUNTS = [
-  {
-    label: 'Admin (Quản trị)',
-    user: { user_id: 1, employee_id: 1, full_name: 'Quản trị viên (Mẫu)', email: 'admin@hms.example', role: 'ADMIN', roles: ['ADMIN'] },
-    redirect: '/admin',
-  },
-  {
-    label: 'Lễ tân',
-    user: { user_id: 2, employee_id: 2, full_name: 'Lễ tân (Mẫu)', email: 'letan@hms.example', role: 'RECEPTION', roles: ['RECEPTION'] },
-    redirect: '/staff/reception',
-  },
-  {
-    label: 'Buồng phòng',
-    user: { user_id: 3, employee_id: 3, full_name: 'Buồng phòng (Mẫu)', email: 'buongphong@hms.example', role: 'HOUSEKEEPING', roles: ['HOUSEKEEPING'] },
-    redirect: '/staff/housekeeping',
-  },
-  {
-    label: 'Kỹ thuật',
-    user: { user_id: 4, employee_id: 4, full_name: 'Kỹ thuật (Mẫu)', email: 'kythuat@hms.example', role: 'MAINTENANCE', roles: ['MAINTENANCE'] },
-    redirect: '/staff/housekeeping',
-  },
-  {
-    label: 'Khách hàng',
-    user: { user_id: 5, full_name: 'Khách hàng (Mẫu)', email: 'khach1@hms.example', role: 'GUEST', roles: ['GUEST'] },
-    redirect: '/rooms',
-  },
-];
-
 export default function LoginPage() {
   const navigate = useNavigate();
   const { loginSuccess, logout } = useAuth();
@@ -78,7 +50,11 @@ export default function LoginPage() {
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (formData.password.length < 6) return 'Mật khẩu cần tối thiểu 6 ký tự.';
+      if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
+      const phone = formData.phone.trim();
+      if (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone)) {
+        return 'Vui lòng nhập số điện thoại hợp lệ.';
+      }
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';
       }
@@ -107,9 +83,8 @@ export default function LoginPage() {
         });
         const { access_token, token, user } = res.data;
         const authToken = access_token || token;
-        if (authToken) localStorage.setItem('token', authToken);
         const userInfo = user || { email: formData.email.trim() };
-        localStorage.setItem('user', JSON.stringify(userInfo));
+        loginSuccess(userInfo, authToken);
         setCurrentUser(userInfo);
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
         setTimeout(() => navigate('/rooms'), 700);
@@ -132,6 +107,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
+    authApi.logout().catch(() => {});
     logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
@@ -155,7 +131,7 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0f1115 0%, #1c2029 100%)',
+        background: 'linear-gradient(135deg, #f9f4e8 0%, #e9dcc3 100%)',
         padding: 20,
       }}
     >
@@ -168,7 +144,7 @@ export default function LoginPage() {
           border: '1px solid var(--hotel-border)',
           borderRadius: 8,
           padding: '36px 32px',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.4)',
+          boxShadow: '0 16px 40px rgba(92, 67, 44, 0.14)',
           borderTop: '4px solid var(--hotel-gold)',
         }}
       >
@@ -357,39 +333,40 @@ export default function LoginPage() {
             </>
           )}
         </div>
-
-        <div
-          style={{
-            marginTop: 20,
-            paddingTop: 16,
-            borderTop: '1px solid var(--hotel-input-border)',
-          }}
-        >
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
-            Đăng nhập nhanh tài khoản mẫu (xem giao diện theo vai trò):
+        {import.meta.env.DEV && (
+          <div
+            style={{
+              marginTop: 20,
+              paddingTop: 16,
+              borderTop: '1px solid var(--hotel-input-border)',
+            }}
+          >
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
+              Đăng nhập nhanh tài khoản mẫu (chỉ hiển thị trong môi trường DEV):
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.user.email}
+                  type="button"
+                  onClick={() => handleDemoLogin(acc)}
+                  style={{
+                    padding: '6px 10px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    borderRadius: 4,
+                    border: '1px solid var(--hotel-gold)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--hotel-gold)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.user.email}
-                type="button"
-                onClick={() => handleDemoLogin(acc)}
-                style={{
-                  padding: '6px 10px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  borderRadius: 4,
-                  border: '1px solid var(--hotel-gold)',
-                  backgroundColor: 'transparent',
-                  color: 'var(--hotel-gold)',
-                  cursor: 'pointer',
-                }}
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
