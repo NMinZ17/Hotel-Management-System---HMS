@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { roomApi, reservationApi } from '../../lib/api';
+import { roomImage } from '../../lib/roomImages';
+import './guest-ui.css';
+import { fetchAllRooms } from '../../lib/fetchAllRooms';
 
 function diffDays(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 1;
@@ -32,13 +35,26 @@ export default function BookingPage() {
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
   const [confirmationData, setConfirmationData] = useState(null);
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
+  const [recommendedRooms, setRecommendedRooms] = useState([]);
+
+  useEffect(() => {
+    const loadRecommended = async () => {
+      try {
+        const response = await fetchAllRooms();
+        const list = Array.isArray(response) ? response : response?.data || [];
+        setRecommendedRooms(list.slice(0, 3));
+      } catch {
+        setRecommendedRooms([]);
+      }
+    };
+    loadRecommended();
+  }, []);
   const validateDates = (checkIn, checkOut) => {
     if (!checkIn || !checkOut) {
       return 'Vui lòng chọn đầy đủ ngày nhận phòng và ngày trả phòng.';
     }
-    const today = new Date().toISOString().split('T')[0];
     if (checkIn < today) {
       return 'Ngày nhận phòng không được nhỏ hơn ngày hiện tại.';
     }
@@ -197,6 +213,7 @@ export default function BookingPage() {
     try {
       const res = await reservationApi.create(payload);
       setConfirmationData(res.data);
+      ssetBookingLines([]);
       const bookedCounts = new Map();
       bookingLines.forEach((line) => {
         bookedCounts.set(line.room_type_id, (bookedCounts.get(line.room_type_id) || 0) + 1);
@@ -233,10 +250,20 @@ export default function BookingPage() {
   };
 
   return (
-    <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 20px', color: '#0f172a' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: 26, color: '#0f172a' }}>Tìm kiếm & Đặt phòng</h1>
-        <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>
+    <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 20px', color: 'var(--hotel-text)' }}>
+      <div style={{ textAlign: 'center', marginBottom: 24 }}>
+        <h1
+          style={{
+            margin: '0 0 6px 0',
+            fontFamily: 'var(--font-serif)',
+            fontSize: 32,
+            color: 'var(--hotel-gold)',
+            letterSpacing: 0.5,
+          }}
+        >
+          ĐẶT PHÒNG
+        </h1>
+        <p style={{ margin: 0, color: 'var(--hotel-muted)', fontSize: 14 }}>
           Chọn ngày lưu trú để xem các hạng phòng còn trống và đặt nhiều phòng trong cùng một đơn.
         </p>
       </div>
@@ -249,8 +276,8 @@ export default function BookingPage() {
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
           gap: 14,
           padding: 20,
-          backgroundColor: '#ffffff',
-          border: '1px solid #e2e8f0',
+          backgroundColor: 'var(--hotel-surface)',
+          border: '1px solid var(--hotel-border)',
           borderRadius: 10,
           boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
           marginBottom: 24,
@@ -355,72 +382,64 @@ export default function BookingPage() {
 
       {/* Phiếu xác nhận đặt phòng từ API */}
       {confirmationData && (
-        <div
-          role="status"
-          style={{
-            padding: 20,
-            marginBottom: 24,
-            backgroundColor: '#f0fdf4',
-            border: '1px solid #86efac',
-            color: '#14532d',
-            borderRadius: 10,
-          }}
-        >
-          <h2 style={{ marginTop: 0, color: '#15803d' }}>Đặt phòng thành công!</h2>
-          <p style={{ margin: '6px 0' }}>
-            <strong>Mã đơn đặt phòng:</strong> #{confirmationData.reservation_id} •{' '}
-            <strong>Trạng thái:</strong> {confirmationData.status}
+        <div className="g-overlay">
+        <div role="dialog" aria-modal="true" aria-label="Đặt phòng thành công" className="g-card g-ticket">
+          <div className="g-check">✓</div>
+          <h2>Đặt phòng thành công!</h2>
+          <p className="g-muted">
+            Mã đơn <strong>#{confirmationData.reservation_id}</strong>{' '}
+            <span className="g-status g-confirmed">
+              {confirmationData.status === 'CONFIRMED' ? 'Đã xác nhận' : confirmationData.status}
+            </span>
           </p>
-          {Array.isArray(confirmationData.rooms) && confirmationData.rooms.length > 0 && (
-            <div style={{ margin: '10px 0' }}>
-              <strong>Chi tiết phòng được xếp:</strong>
-              <ul style={{ margin: '6px 0 0 18px' }}>
-                {confirmationData.rooms.map((r) => (
-                  <li key={r.reservation_room_id} style={{ marginBottom: 4 }}>
-                    Phòng <strong>{r.room_number || `#${r.room_id}`}</strong> ({r.room_type?.name || '—'}) —{' '}
-                    {r.check_in_date} → {r.check_out_date} ({r.nights} đêm, {r.adults} người lớn
-                    {r.children > 0 ? `, ${r.children} trẻ em` : ''}) —{' '}
-                    <strong>{Number(r.line_total).toLocaleString('vi-VN')} VNĐ</strong>
-                  </li>
-                ))}
-              </ul>
+
+          {confirmationData.rooms?.map((r) => (
+            <div key={r.reservation_room_id} className="g-line g-ticket-row">
+              <div>
+                <strong>Phòng {r.room_number || r.room_id} · {r.room_type?.name || '—'}</strong>
+                <small className="g-muted">
+                  {String(r.check_in_date).split('-').reverse().join('/')} → {String(r.check_out_date).split('-').reverse().join('/')} · {r.nights} đêm · {r.adults} người lớn
+                  {r.children > 0 ? `, ${r.children} trẻ em` : ''}
+                </small>
+              </div>
+              <span>{Number(r.line_total).toLocaleString('vi-VN')} VNĐ</span>
+            </div>
+          ))}
+
+          {confirmationData.discount_code && (
+            <div className="g-line g-ticket-row">
+              <span>Mã giảm giá ({confirmationData.discount_code})</span>
+              <span>-{Number(confirmationData.discount_amount || 0).toLocaleString('vi-VN')} VNĐ</span>
             </div>
           )}
-          {confirmationData.discount_code && (
-            <p style={{ margin: '6px 0' }}>
-              <strong>Mã giảm giá ({confirmationData.discount_code}):</strong> -
-              {Number(confirmationData.discount_amount || 0).toLocaleString('vi-VN')} VNĐ
-            </p>
-          )}
           {confirmationData.total_price !== undefined && (
-            <p style={{ margin: '6px 0' }}>
-              <strong>Tổng tiền phòng (chưa gồm VAT):</strong> {Number(confirmationData.total_price).toLocaleString('vi-VN')} VNĐ
-            </p>
+            <div className="g-line g-price g-ticket-row">
+              <span>Giá phòng</span>
+              <span>{Number(confirmationData.total_price).toLocaleString('vi-VN')} VNĐ</span>
+            </div>
           )}
-          {confirmationData.note && (
-            <p style={{ margin: '6px 0' }}>
-              <strong>Ghi chú:</strong> {confirmationData.note}
-            </p>
-          )}
-          <div style={{ marginTop: 12 }}>
-            <Link to="/my-reservations" style={{ fontWeight: 600, color: '#1d4ed8', textDecoration: 'none' }}>
-              Xem danh sách đơn đặt phòng của tôi →
-            </Link>
+          <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
+          {confirmationData.note && <p className="g-muted">Ghi chú: {confirmationData.note}</p>}
+
+          <div className="g-actions g-ticket-actions">
+            <Link to="/profile?tab=reservations" className="g-btn g-btn-main">Xem đơn của tôi</Link>
+            <button type="button" className="g-btn" onClick={() => setConfirmationData(null)}>Đóng</button>
           </div>
+        </div>
         </div>
       )}
 
       {/* 2. Kết quả tìm phòng theo loại */}
-      {loadingRooms && <p style={{ color: '#475569' }}>Đang tải danh sách phòng khả dụng...</p>}
+      {loadingRooms && <p style={{ color: 'var(--hotel-muted)' }}>Đang tải danh sách phòng khả dụng...</p>}
 
       {!loadingRooms && hasSearched && availabilityItems.length === 0 && !searchError && (
         <div
           style={{
             padding: 24,
             textAlign: 'center',
-            backgroundColor: '#ffffff',
-            border: '1px dashed #cbd5e1',
-            color: '#475569',
+            backgroundColor: 'var(--hotel-surface)',
+            border: '1px dashed var(--hotel-border)',
+            color: 'var(--hotel-muted)',
             borderRadius: 10,
           }}
         >
@@ -429,293 +448,128 @@ export default function BookingPage() {
       )}
 
       {!loadingRooms && availabilityItems.length > 0 && (
-        <div
-          style={{
-            backgroundColor: '#ffffff',
-            border: '1px solid #e2e8f0',
-            borderRadius: 10,
-            padding: 20,
-            boxShadow: '0 1px 3px rgba(15, 23, 42, 0.06)',
-            marginBottom: 24,
-            overflowX: 'auto',
-          }}
-        >
-          <h2 style={{ marginTop: 0, marginBottom: 14, fontSize: 18, color: '#0f172a' }}>
-            Danh sách loại phòng còn trống ({availabilityItems.length})
-          </h2>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#f8fafc', borderBottom: '2px solid #e2e8f0' }}>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Loại phòng</th>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Sức chứa tối đa</th>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Tình trạng</th>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Giá / đêm</th>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Tổng ({availabilityItems[0]?.nights ?? 0} đêm)</th>
-                <th style={{ padding: 12, color: '#334155', fontSize: 13 }}>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {availabilityItems.map((item) => {
-                const typeId = item.room_type?.room_type_id;
-                const nightly = item.nightly_price ?? item.room_type?.base_price;
-                return (
-                  <tr key={typeId} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                    <td style={{ padding: 12, color: '#0f172a' }}>
-                      <strong style={{ fontSize: 15 }}>{item.room_type?.name || `Loại #${typeId}`}</strong>
-                    </td>
-                    <td style={{ padding: 12, color: '#334155' }}>
-                      {item.room_type?.max_guests != null ? `${item.room_type.max_guests} khách` : '—'}
-                    </td>
-                    <td style={{ padding: 12 }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          padding: '3px 10px',
-                          borderRadius: 999,
-                          fontSize: 12,
-                          fontWeight: 600,
-                          backgroundColor: '#dcfce7',
-                          color: '#166534',
-                        }}
-                      >
-                        Còn {item.available_rooms} phòng
-                      </span>
-                    </td>
-                    <td style={{ padding: 12, color: '#0f172a' }}>
-                      {nightly != null ? `${Number(nightly).toLocaleString('vi-VN')} VNĐ` : 'Chưa có giá'}
-                    </td>
-                    <td style={{ padding: 12, fontWeight: 600, color: '#0f172a' }}>
-                      {item.total_price != null
-                        ? `${Number(item.total_price).toLocaleString('vi-VN')} VNĐ`
-                        : '—'}
-                    </td>
-                    <td style={{ padding: 12 }}>
-                      <button
-                        type="button"
-                        onClick={() => handleAddRoomLine(item)}
-                        style={{
-                          padding: '7px 14px',
-                          backgroundColor: '#2563eb',
-                          color: '#ffffff',
-                          border: 'none',
-                          borderRadius: 6,
-                          fontWeight: 500,
-                          fontSize: 13,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        + Thêm vào đơn đặt phòng
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <section className="g-section">
+          <h2>Loại phòng còn trống ({availabilityItems.length})</h2>
+          <div className="g-grid">
+            {availabilityItems.map((item) => {
+              const type = item.room_type || {};
+              const nightly = item.nightly_price ?? type.base_price;
+              const picked = bookingLines.filter((l) => l.room_type_id === type.room_type_id).length;
+              return (
+                <article key={type.room_type_id} className="g-card">
+                  <img className="g-photo" src={roomImage(type)} alt={type.name} />
+                  <div className="g-body">
+                    <h3>{type.name}</h3>
+                    <p className="g-muted">Tối đa {type.max_guests ?? '—'} khách · Còn {item.available_rooms} phòng</p>
+                    <p className="g-price">{nightly != null ? `${Number(nightly).toLocaleString('vi-VN')} VNĐ / đêm` : 'Chưa có giá'}</p>
+                    {nightly != null && (
+                      <p className="g-muted">Tổng {item.nights} đêm: {(Number(nightly) * item.nights).toLocaleString('vi-VN')} VNĐ</p>
+                    )}
+                    <button type="button" className="g-btn g-btn-main" disabled={picked >= item.available_rooms} onClick={() => handleAddRoomLine(item)}>
+                      {picked ? `Thêm phòng (đã chọn ${picked})` : 'Chọn phòng'}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
 
       {/* 3. Giỏ đặt nhiều phòng & Biểu mẫu xác nhận */}
       {bookingLines.length > 0 && (
-        <div
-          style={{
-            padding: 24,
-            border: '1px solid #93c5fd',
-            borderRadius: 10,
-            backgroundColor: '#f8fafc',
-            boxShadow: '0 2px 6px rgba(37, 99, 235, 0.08)',
-          }}
-        >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
-            <h2 style={{ margin: 0, fontSize: 18, color: '#0f172a' }}>
-              Đơn đặt phòng ({bookingLines.length} phòng • {searchParams.check_in} → {searchParams.check_out})
-            </h2>
-            <span style={{ fontSize: 15, fontWeight: 700, color: '#1d4ed8' }}>
-              Tạm tính (chưa gồm VAT): {estimatedSubtotal.toLocaleString('vi-VN')} VNĐ
-            </span>
+        <form className="g-checkout" onSubmit={handleCreateBooking}>
+          <div className="g-card g-body">
+            <h3>Thông tin đặt phòng</h3>
+            {bookingError && <p role="alert" className="g-danger">{bookingError}</p>}
+
+            {bookingLines.map((line, index) => (
+              <div key={line.key} className="g-room">
+                <div className="g-line">
+                  <strong>Phòng {index + 1}: {line.room_type_name}</strong>
+                  <button type="button" className="g-link g-danger" disabled={submittingBooking} onClick={() => handleRemoveLine(line.key)}>Xóa</button>
+                </div>
+                {[['adults', 'Người lớn', 1], ['children', 'Trẻ em', 0]].map(([field, label, min]) => (
+                  <div key={field} className="g-line">
+                    <span>{label}</span>
+                    <span className="g-stepper">
+                      <button type="button" aria-label={`Bớt ${label}`} disabled={submittingBooking || line[field] <= min}
+                        onClick={() => handleUpdateLine(line.key, field, line[field] - 1)}>−</button>
+                      <b>{line[field]}</b>
+                      <button type="button" aria-label={`Thêm ${label}`} disabled={submittingBooking || line.adults + line.children >= (line.max_guests ?? 20)}
+                        onClick={() => handleUpdateLine(line.key, field, line[field] + 1)}>+</button>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ))}
+
+            <label className="g-field">Mã giảm giá
+              <input maxLength={30} value={discountCode} onChange={(e) => setDiscountCode(e.target.value)} placeholder="Ví dụ: WELCOME10" />
+            </label>
+            <label className="g-field">Mã khách đi cùng (cách nhau dấu phẩy)
+              <input value={companionGuestIds} onChange={(e) => setCompanionGuestIds(e.target.value)} placeholder="Ví dụ: 2, 3" />
+            </label>
+            <label className="g-field">Ghi chú
+              <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: Nhận phòng sau 20h" />
+            </label>
           </div>
 
-          {bookingError && (
-            <div
-              role="alert"
-              style={{
-                padding: 12,
-                marginBottom: 16,
-                backgroundColor: '#fef2f2',
-                border: '1px solid #fecaca',
-                color: '#b91c1c',
-                borderRadius: 8,
-              }}
-            >
-              <strong>Không thể đặt phòng:</strong> {bookingError}
-            </div>
-          )}
-
-          <form onSubmit={handleCreateBooking}>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 18 }}>
-              {bookingLines.map((line, index) => (
-                <div
-                  key={line.key}
-                  style={{
-                    padding: 14,
-                    border: '1px solid #cbd5e1',
-                    borderRadius: 8,
-                    backgroundColor: '#ffffff',
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))',
-                    gap: 12,
-                    alignItems: 'end',
-                  }}
-                >
-                  <div>
-                    <div style={{ fontWeight: 700, fontSize: 15, color: '#0f172a' }}>
-                      Phòng {index + 1}: {line.room_type_name}
-                    </div>
-                    <div style={{ fontSize: 13, color: '#475569', marginTop: 2 }}>
-                      Tối đa {line.max_guests ?? '—'} khách • {line.nightly_price.toLocaleString('vi-VN')} VNĐ/đêm ({line.nights} đêm)
-                    </div>
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 4, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                      Số người lớn <span style={{ color: '#dc2626' }}>*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={line.max_guests || 20}
-                      value={line.adults}
-                      onChange={(e) => handleUpdateLine(line.key, 'adults', e.target.value)}
-                      disabled={submittingBooking}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <div>
-                    <label style={{ display: 'block', marginBottom: 4, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                      Số trẻ em
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      max={20}
-                      value={line.children}
-                      onChange={(e) => handleUpdateLine(line.key, 'children', e.target.value)}
-                      disabled={submittingBooking}
-                      style={inputStyle}
-                    />
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={submittingBooking}
-                    onClick={() => handleRemoveLine(line.key)}
-                    style={{
-                      padding: '9px 12px',
-                      backgroundColor: '#fee2e2',
-                      color: '#b91c1c',
-                      border: '1px solid #fca5a5',
-                      borderRadius: 6,
-                      fontWeight: 600,
-                      fontSize: 13,
-                      cursor: submittingBooking ? 'not-allowed' : 'pointer',
-                    }}
-                  >
-                    Xóa phòng
-                  </button>
-                </div>
-              ))}
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 16, marginBottom: 20 }}>
-              <div>
-                <label htmlFor="discount_code" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                  Mã giảm giá (nếu có)
-                </label>
-                <input
-                  id="discount_code"
-                  type="text"
-                  maxLength={30}
-                  value={discountCode}
-                  onChange={(e) => setDiscountCode(e.target.value)}
-                  disabled={submittingBooking}
-                  placeholder="Ví dụ: WELCOME10"
-                  style={inputStyle}
-                />
+          <aside className="g-card g-body g-summary">
+            <h3>Tóm tắt</h3>
+            <p className="g-muted">{searchParams.check_in} → {searchParams.check_out}</p>
+            {bookingLines.map((line) => (
+              <div key={line.key} className="g-line">
+                <span>{line.room_type_name} × {line.nights} đêm</span>
+                <span>{(line.nightly_price * line.nights).toLocaleString('vi-VN')} VNĐ</span>
               </div>
-
-              <div>
-                <label htmlFor="companion_guest_ids" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                  Mã khách đi cùng (ID, cách nhau dấu phẩy)
-                </label>
-                <input
-                  id="companion_guest_ids"
-                  type="text"
-                  value={companionGuestIds}
-                  onChange={(e) => setCompanionGuestIds(e.target.value)}
-                  disabled={submittingBooking}
-                  placeholder="Ví dụ: 2, 3"
-                  style={inputStyle}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="note" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: '#1e293b' }}>
-                  Ghi chú / Yêu cầu thêm (tối đa 200 ký tự)
-                </label>
-                <input
-                  id="note"
-                  type="text"
-                  maxLength={200}
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
-                  disabled={submittingBooking}
-                  placeholder="Ví dụ: Nhận phòng muộn sau 20h"
-                  style={inputStyle}
-                />
-              </div>
+            ))}
+            <div className="g-line g-price">
+              <span>Giá phòng</span>
+              <span>{estimatedSubtotal.toLocaleString('vi-VN')} VNĐ</span>
             </div>
-
-            <div style={{ display: 'flex', gap: 12 }}>
-              <button
-                type="submit"
-                disabled={submittingBooking}
-                style={{
-                  padding: '10px 22px',
-                  backgroundColor: submittingBooking ? '#86efac' : '#15803d',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  fontSize: 14,
-                  cursor: submittingBooking ? 'not-allowed' : 'pointer',
-                }}
-              >
-                {submittingBooking
-                  ? 'Đang gửi yêu cầu đặt phòng...'
-                  : `Lưu & Xác nhận đặt ${bookingLines.length} phòng`}
-              </button>
-
-              <button
-                type="button"
-                disabled={submittingBooking}
-                onClick={() => setBookingLines([])}
-                style={{
-                  padding: '10px 18px',
-                  backgroundColor: '#e2e8f0',
-                  color: '#334155',
-                  border: '1px solid #cbd5e1',
-                  borderRadius: 6,
-                  fontWeight: 600,
-                  fontSize: 14,
-                  cursor: submittingBooking ? 'not-allowed' : 'pointer',
-                }}
-              >
-                Hủy bỏ
-              </button>
-            </div>
-          </form>
-        </div>
+            <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
+            <button type="submit" className="g-btn g-btn-main" disabled={submittingBooking}>
+              {submittingBooking ? 'Đang gửi...' : `Xác nhận đặt ${bookingLines.length} phòng`}
+            </button>
+            <button type="button" className="g-btn" disabled={submittingBooking} onClick={() => setBookingLines([])}>Hủy bỏ</button>
+          </aside>
+        </form>
+      )}
+      {!hasSearched && recommendedRooms.length > 0 && (
+        <section style={{ marginTop: 12 }}>
+          <h2
+            style={{
+              fontFamily: 'var(--font-serif)',
+              fontSize: 22,
+              color: 'var(--hotel-gold)',
+              letterSpacing: 0.4,
+              marginBottom: 16,
+            }}
+          >
+            PHÒNG GỢI Ý CHO BẠN
+          </h2>
+          <div className="rooms-grid">
+            {recommendedRooms.map((room, idx) => {
+              const imgSrc = roomImage(room.room_type);
+              const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
+              return (
+                <article key={room.room_id} className="room-card">
+                  <div className="room-card-image-wrap">
+                    <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
+                  </div>
+                  <div className="room-card-body">
+                    <h3 className="room-card-title">{room.room_type?.name || 'Phòng nghỉ'}</h3>
+                    <ul className="room-specs-list">
+                      <li><strong>Sức chứa tối đa:</strong> {room.room_type?.max_guests ?? '—'} khách</li>
+                      <li><strong>Giá tham khảo:</strong> {priceText} VNĐ / đêm</li>
+                    </ul>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

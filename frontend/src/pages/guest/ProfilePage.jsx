@@ -1,9 +1,15 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '../../lib/api';
 import MyReservationsPage from './MyReservationsPage';
+import { useAuth } from '../../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
+import MyFolioPage from './MyFolioPage';
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'reservations'
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'info';
+  const setActiveTab = (tab) => setSearchParams({ tab });
+  const { loginSuccess } = useAuth();
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -44,25 +50,24 @@ export default function ProfilePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setMessage({ type: '', text: '' });
+
+    const fullName = form.full_name.trim();
+    const phone = form.phone.trim();
+    if (!fullName) {
+      setMessage({ type: 'error', text: 'Vui lòng nhập họ và tên.' });
+      return;
+    }
+    if (phone && (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone))) {
+      setMessage({ type: 'error', text: 'Số điện thoại không hợp lệ.' });
+      return;
+    }
+
+    setSaving(true);
     try {
-      const payload = { full_name: form.full_name.trim() };
-      if (form.phone && form.phone.trim()) {
-        payload.phone = form.phone.trim();
-      }
-      const res = await authApi.updateMe(payload);
-      const updated = res.data || { ...JSON.parse(localStorage.getItem('user') || '{}'), ...payload };
-      localStorage.setItem('user', JSON.stringify(updated));
-      setForm({
-        full_name: updated.full_name || '',
-        email: updated.email || form.email,
-        phone: updated.phone || '',
-      });
-      setMessage({
-        type: 'success',
-        text: 'Đã cập nhật thông tin cá nhân thành công.',
-      });
+      const res = await authApi.updateMe({ full_name: fullName, phone });
+      loginSuccess(res.data, localStorage.getItem('token'));
+      setMessage({ type: 'success', text: 'Đã cập nhật thông tin cá nhân.' });
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Cập nhật thất bại.' });
     } finally {
@@ -108,6 +113,13 @@ export default function ProfilePage() {
           >
             Lịch sử đặt phòng
           </button>
+          <button
+            type="button"
+            className={`profile-tab-btn ${activeTab === 'folio' ? 'active' : ''}`}
+            onClick={() => setActiveTab('folio')}
+          >
+            Folio của tôi
+          </button>
         </aside>
 
         <section className="profile-card">
@@ -148,7 +160,7 @@ export default function ProfilePage() {
 
                 <div className="profile-form-group">
                   <label>Email (không thể thay đổi)</label>
-                  <input type="email" value={form.email} disabled style={{ background: '#f3f4f6' }} />
+                  <input type="email" value={form.email} disabled style={{ opacity: 0.6, cursor: 'not-allowed' }} />
                 </div>
 
                 <div className="profile-form-group">
@@ -167,7 +179,7 @@ export default function ProfilePage() {
               </form>
             )
           ) : (
-            <MyReservationsPage />
+            activeTab === 'folio' ? <MyFolioPage /> : <MyReservationsPage />
           )}
         </section>
       </div>

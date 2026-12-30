@@ -2,15 +2,43 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchAllRooms } from '../../lib/fetchAllRooms';
 import ReviewAndMapSection from './ReviewAndMapSection';
-
-const ROOM_IMAGES = [
-  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
-];
+import HeroSlider from '../../components/common/HeroSlider';
+import { roomApi } from '../../lib/api';
+import RoomGallery from '../../components/common/RoomGallery';
+import { roomImage, roomGallery } from '../../lib/roomImages';
+import './guest-ui.css';
 
 const ITEMS_PER_PAGE = 6;
+
+const HOTEL_SERVICES = [
+  {
+    service_id: 1,
+    name: 'Giặt ủi',
+    category: 'LAUNDRY',
+    unit_price: 50000,
+    image: '/images/giat_ui.jpg',
+    description:
+      'Dịch vụ giặt sấy, ủi phẳng và gấp gọn quần áo chuyên nghiệp trong ngày. Giao nhận tận phòng nhanh chóng, giúp trang phục luôn sạch thơm và sẵn sàng cho lịch trình của bạn.',
+  },
+  {
+    service_id: 2,
+    name: 'Ăn sáng',
+    category: 'FOOD',
+    unit_price: 120000,
+    image: '/images/food.jpg',
+    description:
+      'Khởi đầu ngày mới trọn vị với thực đơn bữa sáng đa dạng từ món Việt truyền thống đến ẩm thực Âu nhẹ nhàng, chế biến từ nguyên liệu tươi ngon mỗi sáng.',
+  },
+  {
+    service_id: 3,
+    name: 'Minibar',
+    category: 'BEVERAGE',
+    unit_price: 80000,
+    image: '/images/minibar.jpg',
+    description:
+      'Tiện nghi đồ uống giải khát, nước trái cây, cà phê và đồ ăn nhẹ được chuẩn bị sẵn ngay tại phòng, đáp ứng nhu cầu thư giãn bất cứ lúc nào.',
+  },
+];
 
 export default function RoomsPage() {
   const navigate = useNavigate();
@@ -26,6 +54,16 @@ export default function RoomsPage() {
   const [appliedFilter, setAppliedFilter] = useState({ capacity: 0 });
   const [sortBy, setSortBy] = useState('default');
   const [selectedRoomType, setSelectedRoomType] = useState('ALL');
+  const [searchError, setSearchError] = useState('');
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () =>
+      setCompact((c) => (c ? window.scrollY > 500 : window.scrollY > 650));
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [detailRoom, setDetailRoom] = useState(null);
@@ -78,6 +116,10 @@ export default function RoomsPage() {
       );
     }
 
+    if (appliedFilter.typeIds) {
+      result = result.filter((r) => appliedFilter.typeIds.includes(r.room_type_id));
+    }
+
     if (selectedRoomType !== 'ALL') {
       result = result.filter(
         (r) => String(r.room_type_id) === String(selectedRoomType)
@@ -103,8 +145,32 @@ export default function RoomsPage() {
     currentPage * ITEMS_PER_PAGE
   );
 
-  const handleApplySearch = () => {
-    setAppliedFilter({ capacity: Number(capacityInput) || 0 });
+  const handleApplySearch = async () => {
+    setSearchError('');
+    const capacity = Number(capacityInput) || 0;
+    let typeIds = null;
+
+    if (checkIn || checkOut) {
+      if (!checkIn || !checkOut) {
+        setSearchError('Vui lòng chọn cả ngày nhận và ngày trả phòng.');
+        return;
+      }
+      try {
+        const res = await roomApi.searchAvailable({
+          check_in: checkIn,
+          check_out: checkOut,
+          guests: Math.min(40, Math.max(1, capacity)),
+        });
+        typeIds = res.data
+          .filter((item) => item.available_rooms > 0)
+          .map((item) => item.room_type.room_type_id);
+      } catch (err) {
+        setSearchError(err.message || 'Không thể tìm phòng trống.');
+        return;
+      }
+    }
+
+    setAppliedFilter({ capacity, typeIds });
     setCurrentPage(1);
   };
 
@@ -115,12 +181,13 @@ export default function RoomsPage() {
     return [1, '...', current - 1, current, current + 1, '...', total];
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
 
   return (
     <div>
+      <HeroSlider />
       <main className="main-container">
-        <section className="filter-toolbar">
+        <section className={`filter-toolbar ${compact ? 'compact' : ''}`}>
           <div className="filter-left-group">
             <div className="filter-box">
               <span>Nhận phòng:</span>
@@ -190,6 +257,7 @@ export default function RoomsPage() {
             </select>
           </div>
         </section>
+        {searchError && <p role="alert" style={{ color: 'var(--status-danger-text)' }}>{searchError}</p>}
 
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <h1
@@ -219,7 +287,7 @@ export default function RoomsPage() {
         {!loading && !error && paginatedRooms.length > 0 && (
           <section className="rooms-grid">
             {paginatedRooms.map((room, idx) => {
-              const imgSrc = ROOM_IMAGES[(room.room_id || idx) % ROOM_IMAGES.length];
+              const imgSrc = roomImage(room.room_type);;
               const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
               const amenities = Array.isArray(room.amenities) ? room.amenities : [];
 
@@ -227,9 +295,6 @@ export default function RoomsPage() {
                 <article key={room.room_id} className="room-card">
                   <div className="room-card-image-wrap">
                     <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
-                    <span className="room-badge-top">
-                      Phòng {room.room_number} • Tầng {room.floor}
-                    </span>
                   </div>
 
                   <div className="room-card-body">
@@ -312,6 +377,39 @@ export default function RoomsPage() {
             </button>
           </nav>
         )}
+        
+        <section className="g-section services-home-section">
+          <div style={{ textAlign: 'center', marginBottom: 28 }}>
+            <h2 className="luxury-section-title">DỊCH VỤ &amp; TIỆN ÍCH</h2>
+            <p style={{ color: 'var(--hotel-muted)', fontSize: 14 }}>
+              Các dịch vụ hiện có tại HMS Demo Hotel
+            </p>
+          </div>
+
+          <div className="services-home-grid">
+            {HOTEL_SERVICES.map((service) => (
+              <article key={service.service_id} className="g-card service-home-card">
+                <div className="service-home-img-wrap">
+                  <img src={service.image} alt={service.name} className="g-photo" />
+                  <span className="service-home-badge">{service.category}</span>
+                </div>
+
+                <div className="g-body">
+                  <h3>{service.name}</h3>
+                  <p className="g-muted" style={{ flex: 1 }}>
+                    {service.description}
+                  </p>
+                  <div className="g-line service-home-footer">
+                    <span className="g-price">
+                      {Number(service.unit_price).toLocaleString('vi-VN')} VNĐ
+                    </span>
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+
         <ReviewAndMapSection />
       </main>
 
@@ -326,11 +424,7 @@ export default function RoomsPage() {
             >
               ✕
             </button>
-            <img
-              src={detailRoom.imageUrl}
-              alt={`Phòng ${detailRoom.room_number}`}
-              style={{ width: '100%', height: 240, objectFit: 'cover', borderRadius: 4, marginBottom: 16 }}
-            />
+            <RoomGallery key={detailRoom.room_id} images={roomGallery(detailRoom.room_type)} alt={`Phòng ${detailRoom.room_number}`} />
             <h2 style={{ fontFamily: 'var(--font-serif)', color: 'var(--hotel-gold)', fontSize: 26, marginBottom: 10 }}>
               Phòng {detailRoom.room_number} — {detailRoom.room_type?.name || 'Phòng'}
             </h2>

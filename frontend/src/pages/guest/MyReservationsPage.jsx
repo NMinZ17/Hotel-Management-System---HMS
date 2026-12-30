@@ -1,6 +1,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { reservationApi } from '../../lib/api';
+import { roomImage } from '../../lib/roomImages';
+import './guest-ui.css';
 
 const PAGE_SIZE = 10;
 
@@ -160,9 +162,9 @@ export default function MyReservationsPage() {
           type="button"
           onClick={fetchMyReservations}
           disabled={loading}
-          style={{ padding: '8px 14px', cursor: loading ? 'not-allowed' : 'pointer' }}
+          className="g-btn"
         >
-          {loading ? 'Đang tải...' : 'Làm mới danh sách'}
+          {loading ? 'Đang tải...' : '↻ Làm mới'}
         </button>
       </div>
 
@@ -203,86 +205,55 @@ export default function MyReservationsPage() {
 
       {/* Bảng danh sách đơn đặt phòng */}
       {!loading && !pageError && reservations.length > 0 && (
-        <div style={{ overflowX: 'auto', marginBottom: 24 }}>
-          <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left' }}>
-            <thead>
-              <tr style={{ backgroundColor: '#f1f3f5', borderBottom: '2px solid #dee2e6' }}>
-                <th style={{ padding: 10 }}>Mã đơn</th>
-                <th style={{ padding: 10 }}>Phòng</th>
-                <th style={{ padding: 10 }}>Nhận phòng</th>
-                <th style={{ padding: 10 }}>Trả phòng</th>
-                <th style={{ padding: 10 }}>Trạng thái</th>
-                <th style={{ padding: 10 }}>Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pagedReservations.map((item) => (
-                <tr key={item.id} style={{ borderBottom: '1px solid #dee2e6' }}>
-                  <td style={{ padding: 10 }}><strong>#{item.id}</strong></td>
-                  <td style={{ padding: 10 }}>{item.room_number || item.room?.room_number || item.room_id}</td>
-                  <td style={{ padding: 10 }}>{item.check_in}</td>
-                  <td style={{ padding: 10 }}>{item.check_out}</td>
-                  <td style={{ padding: 10 }}>
-                    <span
-                      style={{
-                        padding: '4px 8px',
-                        borderRadius: 4,
-                        fontSize: 13,
-                        fontWeight: 600,
-                        backgroundColor:
-                          String(item.status).toLowerCase() === 'cancelled' ? '#ffebee' : '#e3f2fd',
-                        color:
-                          String(item.status).toLowerCase() === 'cancelled' ? '#c62828' : '#1565c0',
-                      }}
-                    >
-                      {item.status}
-                    </span>
-                  </td>
-                  <td style={{ padding: 10, display: 'flex', gap: 8 }}>
-                    <button
-                      type="button"
-                      disabled={loadingDetailId === item.id}
-                      onClick={() => handleViewDetail(item.id)}
-                      style={{ padding: '6px 10px', cursor: 'pointer' }}
-                    >
-                      {loadingDetailId === item.id ? 'Đang mở...' : 'Xem chi tiết'}
+        <div className="g-list">
+          {pagedReservations.map((item) => {
+            const key = String(item.status).toUpperCase();
+            const labels = { CONFIRMED: 'Đã xác nhận', CHECKED_IN: 'Đang lưu trú', CHECKED_OUT: 'Đã trả phòng', CANCELLED: 'Đã hủy', PENDING: 'Chờ xác nhận' };
+            const d = selectedDetail?.id === item.id ? selectedDetail : null;
+            return (
+              <article key={item.id} className="g-card g-row">
+                <img className="g-thumb" src={roomImage(item.rooms?.[0]?.room_type || item.room_type)} alt="" />
+                <div className="g-body">
+                  <div className="g-line">
+                    <h3>Phòng {item.room_number || item.room?.room_number || item.room_id}</h3>
+                    <span className={`g-status g-${key.toLowerCase()}`}>{labels[key] || item.status}</span>
+                  </div>
+                  <p className="g-muted">Đơn #{item.id} · {item.check_in} → {item.check_out}</p>
+                  <div className="g-actions">
+                    <button type="button" className="g-btn" disabled={loadingDetailId === item.id}
+                      onClick={() => (d ? setSelectedDetail(null) : handleViewDetail(item.id))}>
+                      {d ? 'Thu gọn' : 'Xem chi tiết'}
                     </button>
-
                     {canCancelStatus(item.status) && (
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setCancelingTarget(item);
-                          setCancelReason('');
-                        }}
-                        style={{
-                          padding: '6px 10px',
-                          backgroundColor: '#d32f2f',
-                          color: '#fff',
-                          border: 'none',
-                          borderRadius: 4,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Hủy đơn
-                      </button>
+                      <button type="button" className="g-btn g-danger" onClick={() => { setCancelingTarget(item); setCancelReason(''); }}>Hủy đơn</button>
                     )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                  </div>
+                  {d && (
+                    <dl className="g-detail">
+                      <dt>Số khách</dt><dd>{d.guests_count || 1}</dd>
+                      {d.guest_names?.length > 0 && <><dt>Khách</dt><dd>{d.guest_names.join(', ')}</dd></>}
+                      {d.promo_code && <><dt>Mã giảm giá</dt><dd>{d.promo_code}</dd></>}
+                      {d.total_amount !== undefined && (
+                        <>
+                          <dt>Giá phòng</dt>
+                          <dd>
+                            {Number(d.total_amount).toLocaleString('vi-VN')} VNĐ
+                            <small className="g-muted" style={{ display: 'block' }}>Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
+                          </dd>
+                        </>
+                      )}
+                      {d.special_requests && <><dt>Ghi chú</dt><dd>{d.special_requests}</dd></>}
+                    </dl>
+                  )}
+                </div>
+              </article>
+            );
+          })}
           {totalPages > 1 && (
-            <div style={{ display: 'flex', gap: 10, alignItems: 'center', justifyContent: 'flex-end', marginTop: 12 }}>
-              <span>
-                Trang {currentPage}/{totalPages} • {reservations.length} đơn
-              </span>
-              <button type="button" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>
-                Trước
-              </button>
-              <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>
-                Sau
-              </button>
+            <div className="g-actions">
+              <span>Trang {currentPage}/{totalPages} • {reservations.length} đơn</span>
+              <button type="button" className="g-btn" disabled={currentPage <= 1} onClick={() => setPage(currentPage - 1)}>Trước</button>
+              <button type="button" className="g-btn" disabled={currentPage >= totalPages} onClick={() => setPage(currentPage + 1)}>Sau</button>
             </div>
           )}
         </div>
@@ -309,6 +280,7 @@ export default function MyReservationsPage() {
               </label>
               <input
                 id="cancel_reason"
+                autoFocus
                 type="text"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
@@ -346,34 +318,6 @@ export default function MyReservationsPage() {
         </div>
       )}
 
-      {/* Khung hiển thị chi tiết đơn */}
-      {selectedDetail && (
-        <div style={{ padding: 20, border: '1px solid #ccc', borderRadius: 8, backgroundColor: '#fafafa' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <h2 style={{ marginTop: 0 }}>Chi tiết đơn đặt phòng #{selectedDetail.id}</h2>
-            <button type="button" onClick={() => setSelectedDetail(null)} style={{ padding: '4px 10px' }}>
-              Đóng
-            </button>
-          </div>
-          <p><strong>Phòng:</strong> {selectedDetail.room_number || selectedDetail.room?.room_number || selectedDetail.room_id}</p>
-          <p><strong>Nhận phòng:</strong> {selectedDetail.check_in}</p>
-          <p><strong>Trả phòng:</strong> {selectedDetail.check_out}</p>
-          <p><strong>Số lượng khách:</strong> {selectedDetail.guests_count || 1}</p>
-          {Array.isArray(selectedDetail.guest_names) && selectedDetail.guest_names.length > 0 && (
-            <p><strong>Danh sách khách:</strong> {selectedDetail.guest_names.join(', ')}</p>
-          )}
-          {selectedDetail.promo_code && (
-            <p><strong>Mã giảm giá áp dụng:</strong> {selectedDetail.promo_code}</p>
-          )}
-          {selectedDetail.total_amount !== undefined && (
-            <p><strong>Tổng thanh toán:</strong> {Number(selectedDetail.total_amount).toLocaleString('vi-VN')} VNĐ</p>
-          )}
-          <p><strong>Trạng thái hiện tại:</strong> {selectedDetail.status}</p>
-          {selectedDetail.special_requests && (
-            <p><strong>Ghi chú:</strong> {selectedDetail.special_requests}</p>
-          )}
-        </div>
-      )}
     </div>
   );
 }

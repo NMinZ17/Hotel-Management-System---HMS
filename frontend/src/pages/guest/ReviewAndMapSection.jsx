@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { reviewApi } from '../../lib/api';
+
+const API_BASE = import.meta.env.VITE_API_URL || '';
 
 const SAMPLE_REVIEWS = [
   {
@@ -34,18 +35,9 @@ const SAMPLE_REVIEWS = [
 
 const formatReviewDate = (isoDate) => {
   if (!isoDate) return '';
-  const dt = new Date(isoDate);
-  if (Number.isNaN(dt.getTime())) return String(isoDate).slice(0, 10);
-  return dt.toLocaleDateString('vi-VN');
-};
-
-const getSavedUser = () => {
-  try {
-    const raw = localStorage.getItem('user');
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
+  const d = new Date(isoDate);
+  if (Number.isNaN(d.getTime())) return isoDate;
+  return d.toLocaleDateString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh' });
 };
 
 export default function ReviewAndMapSection() {
@@ -54,57 +46,43 @@ export default function ReviewAndMapSection() {
   const [isFallback, setIsFallback] = useState(true);
   const [reviewIdx, setReviewIdx] = useState(0);
 
-  const [showModal, setShowModal] = useState(false);
-  const [editingReview, setEditingReview] = useState(null);
-  const [eligibleStays, setEligibleStays] = useState([]);
-  const [selectedStayId, setSelectedStayId] = useState('');
+  // State cho modal viết đánh giá
+  const [showWriteModal, setShowWriteModal] = useState(false);
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [formMsg, setFormMsg] = useState({ type: '', text: '' });
 
-  const currentUser = getSavedUser();
-  const isGuest = Array.isArray(currentUser?.roles)
-    ? currentUser.roles.map((r) => String(r).toUpperCase()).includes('GUEST')
-    : String(currentUser?.role || '').toUpperCase() === 'GUEST';
-
-  const fetchReviews = useCallback(async () => {
+  const fetchReviews = async () => {
     try {
-      const res = await reviewApi.list({ limit: 50 });
-      const rawList = Array.isArray(res?.data) ? res.data : [];
+      const res = await fetch(`${API_BASE}/api/reviews`);
+      if (!res.ok) throw new Error('API lỗi');
+      const json = await res.json();
+      const rawList = Array.isArray(json) ? json : json?.data || [];
+
       if (rawList.length > 0) {
         const mapped = rawList.map((r) => ({
-          id: r.review_id,
-          guest_id: r.guest_id,
-          stay_id: r.stay_id,
-          author: r.guest_name || `Khách #${r.guest_id ?? ''}`,
-          date: formatReviewDate(r.created_at),
+          id: r.review_id ?? r.id,
+          author: r.author || r.guest_name || r.full_name || 'Khách hàng',
+          date: r.date || formatReviewDate(r.created_at),
           rating: Number(r.rating) || 5,
-          comment: r.comment || 'Khách hàng không để lại bình luận.',
+          comment: r.comment || '',
         }));
         setReviews(mapped);
-        setReviewIdx((prev) => (prev < mapped.length ? prev : 0));
-        setIsFallback(false);
-      } else {
-        setReviews(SAMPLE_REVIEWS);
         setReviewIdx(0);
-        setIsFallback(true);
+        setIsFallback(false);
       }
     } catch {
-      setReviews(SAMPLE_REVIEWS);
+      // Chưa nối được backend thì giữ SAMPLE_REVIEWS để UI không bị lỗi
       setIsFallback(true);
     }
-  }, []);
+  };
 
   useEffect(() => {
     fetchReviews();
-  }, [fetchReviews]);
+  }, []);
 
   const current = reviews[reviewIdx] || reviews[0];
-  const canManageCurrent =
-    !isFallback &&
-    Boolean(currentUser?.guest_id) &&
-    current?.guest_id === currentUser.guest_id;
 
   const handlePrev = () => {
     setReviewIdx((prev) => (prev - 1 + reviews.length) % reviews.length);
@@ -118,91 +96,57 @@ export default function ReviewAndMapSection() {
     reviews.reduce((sum, r) => sum + Number(r.rating || 0), 0) / Math.max(1, reviews.length)
   ).toFixed(2);
 
-  const openWriteModal = async () => {
+  const openWriteModal = () => {
     setFormMsg({ type: '', text: '' });
-    setEditingReview(null);
     const token = localStorage.getItem('token');
     if (!token) {
       navigate('/login');
       return;
     }
-    setRating(5);
-    setComment('');
-    setSelectedStayId('');
-    setShowModal(true);
-
-    if (isGuest) {
-      try {
-        const res = await reviewApi.getEligibleStays();
-        const list = Array.isArray(res?.data) ? res.data : [];
-        setEligibleStays(list);
-        const firstUnreviewed = list.find((s) => !s.already_reviewed);
-        if (firstUnreviewed) {
-          setSelectedStayId(String(firstUnreviewed.stay_id));
-        }
-      } catch {
-        setEligibleStays([]);
-      }
-    }
-  };
-
-  const openEditModal = () => {
-    if (!canManageCurrent) return;
-    setFormMsg({ type: '', text: '' });
-    setEditingReview(current);
-    setRating(Number(current.rating) || 5);
-    setComment(current.comment === 'Khách hàng không để lại bình luận.' ? '' : current.comment || '');
-    setShowModal(true);
-  };
-
-  const handleDeleteCurrent = async () => {
-    if (!canManageCurrent) return;
-    if (!window.confirm('Bạn có chắc muốn xóa đánh giá này không?')) return;
-    try {
-      await reviewApi.remove(current.id);
-      await fetchReviews();
-    } catch (err) {
-      window.alert(err?.message || 'Không thể xóa đánh giá.');
-    }
+    setShowWriteModal(true);
   };
 
   const handleSubmitReview = async (e) => {
     e.preventDefault();
     setFormMsg({ type: '', text: '' });
+
     if (!comment.trim()) {
       setFormMsg({ type: 'error', text: 'Vui lòng nhập nội dung đánh giá.' });
       return;
     }
 
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setFormMsg({ type: 'error', text: 'Vui lòng đăng nhập để gửi đánh giá.' });
+      return;
+    }
+
     setSubmitting(true);
     try {
-      if (editingReview) {
-        await reviewApi.update(editingReview.id, {
+      const res = await fetch(`${API_BASE}/api/reviews`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
           rating: Number(rating),
           comment: comment.trim(),
-        });
-        setFormMsg({ type: 'success', text: 'Đã cập nhật đánh giá của bạn.' });
-      } else {
-        const payload = {
-          rating: Number(rating),
-          comment: comment.trim(),
-        };
-        if (selectedStayId) {
-          payload.stay_id = Number(selectedStayId);
-        }
-        await reviewApi.create(payload);
-        setFormMsg({ type: 'success', text: 'Cảm ơn bạn! Đánh giá đã được ghi nhận vào hệ thống.' });
+        }),
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.message || data.error || 'Không thể gửi đánh giá.');
       }
 
+      setFormMsg({ type: 'success', text: 'Cảm ơn bạn! Đánh giá đã được ghi nhận.' });
       setComment('');
       setRating(5);
       await fetchReviews();
-      setTimeout(() => setShowModal(false), 700);
+      setTimeout(() => setShowWriteModal(false), 800);
     } catch (err) {
-      setFormMsg({
-        type: 'error',
-        text: err?.message || 'Không thể gửi đánh giá. Vui lòng kiểm tra bạn đã check-out lượt lưu trú.',
-      });
+      setFormMsg({ type: 'error', text: err.message || 'Có lỗi xảy ra khi gửi đánh giá.' });
     } finally {
       setSubmitting(false);
     }
@@ -230,7 +174,7 @@ export default function ReviewAndMapSection() {
 
           <blockquote className="review-quote">“{current.comment}”</blockquote>
 
-          <div className="review-controls" style={{ flexWrap: 'wrap', gap: 10 }}>
+          <div className="review-controls" style={{ flexWrap: 'wrap' }}>
             <button type="button" className="review-arrow-btn" onClick={handlePrev} aria-label="Đánh giá trước">
               ←
             </button>
@@ -243,38 +187,17 @@ export default function ReviewAndMapSection() {
 
             <button
               type="button"
-              className="btn-primary"
-              style={{ marginLeft: 'auto', padding: '8px 14px', fontSize: 13 }}
+              className="btn-primary-gold"
+              style={{ marginLeft: 'auto', height: 36 }}
               onClick={openWriteModal}
             >
               Viết đánh giá
             </button>
-
-            {canManageCurrent && (
-              <>
-                <button
-                  type="button"
-                  className="review-arrow-btn"
-                  style={{ width: 'auto', padding: '0 12px', fontSize: 13 }}
-                  onClick={openEditModal}
-                >
-                  Sửa
-                </button>
-                <button
-                  type="button"
-                  className="review-arrow-btn"
-                  style={{ width: 'auto', padding: '0 12px', fontSize: 13, color: '#b91c1c' }}
-                  onClick={handleDeleteCurrent}
-                >
-                  Xóa
-                </button>
-              </>
-            )}
           </div>
 
           {isFallback && (
             <p style={{ fontSize: 12.5, color: 'var(--hotel-muted)', marginTop: 14 }}>
-              ⓘ Chưa có đánh giá thực tế nào — đang hiển thị đánh giá minh họa.
+              ⓘ Đang hiển thị dữ liệu minh họa (chưa kết nối được API <code>/api/reviews</code>).
             </p>
           )}
         </div>
@@ -306,117 +229,96 @@ export default function ReviewAndMapSection() {
         </div>
       </section>
 
-      {showModal && (
-        <div
-          style={{
-            position: 'fixed',
-            inset: 0,
-            background: 'rgba(0,0,0,0.55)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            zIndex: 1000,
-            padding: 16,
-          }}
-          onMouseDown={(e) => e.target === e.currentTarget && setShowModal(false)}
-        >
-          <form
-            onSubmit={handleSubmitReview}
-            style={{
-              background: 'var(--hotel-card-bg, #fff)',
-              color: 'var(--hotel-text, #1f2937)',
-              borderRadius: 12,
-              padding: 24,
-              width: '100%',
-              maxWidth: 480,
-              boxShadow: '0 20px 50px rgba(0,0,0,0.25)',
-            }}
-          >
-            <h3 style={{ fontFamily: 'var(--font-serif)', fontSize: 22, marginBottom: 14 }}>
-              {editingReview ? 'Chỉnh sửa đánh giá của bạn' : 'Gửi đánh giá lưu trú'}
+      {/* ========== MODAL VIẾT ĐÁNH GIÁ ========== */}
+      {showWriteModal && (
+        <div className="modal-overlay" onClick={() => setShowWriteModal(false)}>
+          <div className="modal-box" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 480 }}>
+            <button
+              type="button"
+              className="modal-close-btn"
+              onClick={() => setShowWriteModal(false)}
+              aria-label="Đóng"
+            >
+              ✕
+            </button>
+            <h3 style={{ fontFamily: 'var(--font-serif)', color: 'var(--hotel-gold)', fontSize: 24, marginBottom: 14 }}>
+              Viết đánh giá của bạn
             </h3>
 
             {formMsg.text && (
               <div
                 style={{
-                  padding: '10px 12px',
-                  borderRadius: 6,
+                  padding: 10,
                   marginBottom: 14,
+                  borderRadius: 6,
                   fontSize: 13.5,
-                  background: formMsg.type === 'success' ? '#f0fdf4' : '#fef2f2',
-                  color: formMsg.type === 'success' ? '#15803d' : '#b91c1c',
-                  border: `1px solid ${formMsg.type === 'success' ? '#bbf7d0' : '#fecaca'}`,
+                  background: formMsg.type === 'error' ? 'var(--status-danger-bg)' : 'var(--status-success-bg)',
+                  color: formMsg.type === 'error' ? 'var(--status-danger-text)' : 'var(--status-success-text)',
                 }}
               >
                 {formMsg.text}
               </div>
             )}
 
-            {!editingReview && eligibleStays.length > 0 && (
+            <form onSubmit={handleSubmitReview}>
               <div style={{ marginBottom: 14 }}>
                 <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                  Chọn lượt lưu trú đã check-out
+                  Chấm điểm (1 - 5)
                 </label>
-                <select
-                  value={selectedStayId}
-                  onChange={(e) => setSelectedStayId(e.target.value)}
-                  style={{ width: '100%' }}
-                >
-                  {eligibleStays.map((s) => (
-                    <option key={s.stay_id} value={s.stay_id} disabled={s.already_reviewed}>
-                      Lưu trú #{s.stay_id} (Phòng {(s.room_numbers || []).join(', ') || '--'})
-                      {s.already_reviewed ? ' — Đã đánh giá' : ''}
-                    </option>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  {[1, 2, 3, 4, 5].map((star) => (
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setRating(star)}
+                      style={{
+                        width: 40,
+                        height: 40,
+                        borderRadius: 8,
+                        border: '1px solid var(--hotel-border)',
+                        background: star <= rating ? 'var(--hotel-gold)' : 'var(--hotel-surface-alt)',
+                        color: star <= rating ? '#0f1115' : 'var(--hotel-text)',
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {star}★
+                    </button>
                   ))}
-                </select>
+                </div>
               </div>
-            )}
 
-            <div style={{ marginBottom: 14 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                Số sao đánh giá
-              </label>
-              <select
-                value={rating}
-                onChange={(e) => setRating(Number(e.target.value))}
-                style={{ width: '100%' }}
-              >
-                <option value={5}>5 ★ — Tuyệt vời</option>
-                <option value={4}>4 ★ — Rất tốt</option>
-                <option value={3}>3 ★ — Bình thường</option>
-                <option value={2}>2 ★ — Chưa hài lòng</option>
-                <option value={1}>1 ★ — Rất tệ</option>
-              </select>
-            </div>
+              <div style={{ marginBottom: 16 }}>
+                <label htmlFor="review-comment" style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
+                  Nội dung đánh giá
+                </label>
+                <textarea
+                  id="review-comment"
+                  rows={4}
+                  maxLength={1000}
+                  placeholder="Chia sẻ trải nghiệm lưu trú của bạn tại HMS Demo Hotel..."
+                  value={comment}
+                  onChange={(e) => setComment(e.target.value)}
+                  disabled={submitting}
+                  style={{ width: '100%', height: 'auto', padding: 12, resize: 'vertical' }}
+                />
+              </div>
 
-            <div style={{ marginBottom: 16 }}>
-              <label style={{ display: 'block', fontSize: 13, fontWeight: 600, marginBottom: 6 }}>
-                Nhận xét của bạn
-              </label>
-              <textarea
-                rows={4}
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                placeholder="Chia sẻ trải nghiệm phòng ở, vệ sinh và thái độ phục vụ..."
-                style={{ width: '100%', height: 'auto', padding: 10 }}
-                required
-              />
-            </div>
-
-            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
-              <button
-                type="button"
-                className="review-arrow-btn"
-                style={{ width: 'auto', padding: '0 14px' }}
-                onClick={() => setShowModal(false)}
-              >
-                Đóng
-              </button>
-              <button type="submit" className="btn-primary" disabled={submitting}>
-                {submitting ? 'Đang gửi...' : editingReview ? 'Lưu chỉnh sửa' : 'Gửi đánh giá'}
-              </button>
-            </div>
-          </form>
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+                <button
+                  type="button"
+                  className="btn-secondary-outline"
+                  onClick={() => setShowWriteModal(false)}
+                  disabled={submitting}
+                >
+                  Hủy
+                </button>
+                <button type="submit" className="btn-primary-gold" disabled={submitting}>
+                  {submitting ? 'Đang gửi...' : 'Gửi đánh giá'}
+                </button>
+              </div>
+            </form>
+          </div>
         </div>
       )}
 
