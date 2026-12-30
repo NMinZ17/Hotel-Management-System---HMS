@@ -2,9 +2,13 @@ import { useState, useEffect } from 'react';
 import { authApi } from '../../lib/api';
 import MyReservationsPage from './MyReservationsPage';
 import { useAuth } from '../../context/AuthContext';
+import { useSearchParams } from 'react-router-dom';
+import MyFolioPage from './MyFolioPage';
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState('info');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const activeTab = searchParams.get('tab') || 'info';
+  const setActiveTab = (tab) => setSearchParams({ tab });
   const { loginSuccess } = useAuth();
   const [form, setForm] = useState({
     full_name: '',
@@ -58,7 +62,7 @@ export default function ProfilePage() {
       setMessage({ type: 'error', text: 'Số điện thoại không hợp lệ.' });
       return;
     }
-    
+
     setSaving(true);
     try {
       const res = await authApi.updateMe({ full_name: fullName, phone });
@@ -109,6 +113,13 @@ export default function ProfilePage() {
           >
             Lịch sử đặt phòng
           </button>
+          <button
+            type="button"
+            className={`profile-tab-btn ${activeTab === 'folio' ? 'active' : ''}`}
+            onClick={() => setActiveTab('folio')}
+          >
+            Folio của tôi
+          </button>
         </aside>
 
         <section className="profile-card">
@@ -149,7 +160,7 @@ export default function ProfilePage() {
 
                 <div className="profile-form-group">
                   <label>Email (không thể thay đổi)</label>
-                  <input type="email" value={form.email} disabled style={{ background: '#f3f4f6' }} />
+                  <input type="email" value={form.email} disabled style={{ opacity: 0.6, cursor: 'not-allowed' }} />
                 </div>
 
                 <div className="profile-form-group">
@@ -168,7 +179,7 @@ export default function ProfilePage() {
               </form>
             )
           ) : (
-            <MyReservationsPage />
+            activeTab === 'folio' ? <MyFolioPage /> : <MyReservationsPage />
           )}
         </section>
       </div>
