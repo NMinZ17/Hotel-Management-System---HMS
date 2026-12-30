@@ -2,6 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import FolioTotals from '../../components/common/FolioTotals';
 import { Link, useSearchParams } from 'react-router-dom';
 import { reservationApi, stayApi, folioApi, serviceApi } from '../../lib/api';
+import { roomImage } from '../../lib/roomImages';
+import './guest-ui.css';
 
 const formatCurrency = (val) => {
   if (val === undefined || val === null) return '—';
@@ -151,7 +153,8 @@ export default function MyFolioPage() {
     setSelectedResId(newId);
     setStayIdInput('');
     setServiceFeedback('');
-    setSearchParams(newId ? { reservationId: newId } : {});
+    const tab = searchParams.get('tab');
+    setSearchParams({ ...(tab && { tab }), ...(newId && { reservationId: newId }) });
   };
 
   const handleLookupStay = async (e) => {
@@ -161,7 +164,8 @@ export default function MyFolioPage() {
     setErrorMsg('');
     setServiceFeedback('');
     try {
-      setSearchParams({ stayId: stayIdInput.trim() });
+      const tab = searchParams.get('tab');
+      setSearchParams({ ...(tab && { tab }), stayId: stayIdInput.trim() });
       await loadFolioByStayId(stayIdInput.trim());
     } catch (err) {
       setStay(null);
@@ -200,7 +204,7 @@ export default function MyFolioPage() {
 
   if (!isAuthenticated) {
     return (
-      <div className="main-container">
+      <div className="main-container g-folio">
         <div style={cardStyle}>
           <h1 style={{ color: '#0f172a' }}>Folio</h1>
           <p style={{ margin: '12px 0', color: '#334155' }}>Vui lòng đăng nhập để xem chi tiết hóa đơn lưu trú.</p>
@@ -236,66 +240,55 @@ export default function MyFolioPage() {
       {/* Bộ chọn đơn đặt phòng & tra cứu theo Stay ID */}
       <div style={cardStyle}>
         {reservations.length > 0 && (
-          <div style={{ marginBottom: 14 }}>
-            <label htmlFor="select_reservation" style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#0f172a' }}>
-              Chọn đơn đặt phòng của bạn:
-            </label>
-            <select
-              id="select_reservation"
-              value={selectedResId}
-              onChange={handleSelectChange}
-              disabled={loading}
-              style={{ width: '100%', padding: '9px 12px', borderRadius: 6, border: '1px solid #cbd5e1', backgroundColor: '#fff', color: '#0f172a' }}
-            >
-              {reservations.map((r) => {
-                const firstRoom = Array.isArray(r.rooms) && r.rooms.length > 0 ? r.rooms[0] : null;
-                const roomLabel = Array.isArray(r.rooms) && r.rooms.length > 0
-                  ? r.rooms.map((rm) => rm.room_number || `#${rm.room_id}`).join(', ')
-                  : 'Chưa xếp phòng';
-                const checkInStr = firstRoom?.check_in_date || r.check_in || '—';
-                const checkOutStr = firstRoom?.check_out_date || r.check_out || '—';
-
-                return (
-                  <option key={r.reservation_id} value={r.reservation_id}>
-                    Đơn #{r.reservation_id} — Phòng {roomLabel} ({checkInStr} → {checkOutStr}) [{r.status}]
-                  </option>
-                );
-              })}
-            </select>
+          <div className="g-picker">
+            {reservations.map((r) => (
+              <button key={r.reservation_id} type="button" disabled={loading}
+                className={`g-pick ${String(r.reservation_id) === String(selectedResId) ? 'active' : ''}`}
+                onClick={() => handleSelectChange({ target: { value: String(r.reservation_id) } })}>
+                <img src={roomImage(r.rooms?.[0]?.room_type)} alt="" />
+                <span>
+                  <strong>Phòng {r.rooms?.map((m) => m.room_number || m.room_id).join(', ') || 'chưa xếp'}</strong>
+                  <small>Đơn #{r.reservation_id} · {r.rooms?.[0]?.check_in_date || r.check_in}</small>
+                </span>
+              </button>
+            ))}
           </div>
         )}
 
-        <form onSubmit={handleLookupStay} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
-          <div style={{ flex: '1 1 240px' }}>
-            <label htmlFor="stay_id_input" style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#0f172a' }}>
-              Hoặc nhập mã lượt lưu trú (Stay ID) sau khi đã Check-in:
-            </label>
-            <input
-              id="stay_id_input"
-              type="number"
-              min={1}
-              value={stayIdInput}
-              onChange={(e) => setStayIdInput(e.target.value)}
-              placeholder="Ví dụ: 1"
-              style={{ width: '100%', padding: '9px 12px', borderRadius: 6, border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={loading || !stayIdInput}
-            style={{
-              padding: '10px 18px',
-              backgroundColor: '#0f172a',
-              color: '#ffffff',
-              border: 'none',
-              borderRadius: 6,
-              fontWeight: 600,
-              cursor: loading || !stayIdInput ? 'not-allowed' : 'pointer',
-            }}
-          >
-            Xem Folio theo Stay ID
-          </button>
-        </form>
+        <details>
+          <summary>Tra cứu bằng mã lượt lưu trú (Stay ID)</summary>
+          <form onSubmit={handleLookupStay} style={{ display: 'flex', gap: 10, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+            <div style={{ flex: '1 1 240px' }}>
+              <label htmlFor="stay_id_input" style={{ display: 'block', fontWeight: 600, marginBottom: 6, color: '#0f172a' }}>
+                Hoặc nhập mã lượt lưu trú (Stay ID) sau khi đã Check-in:
+              </label>
+              <input
+                id="stay_id_input"
+                type="number"
+                min={1}
+                value={stayIdInput}
+                onChange={(e) => setStayIdInput(e.target.value)}
+                placeholder="Ví dụ: 1"
+                style={{ width: '100%', padding: '9px 12px', borderRadius: 6, border: '1px solid #cbd5e1', boxSizing: 'border-box' }}
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={loading || !stayIdInput}
+              style={{
+                padding: '10px 18px',
+                backgroundColor: '#0f172a',
+                color: '#ffffff',
+                border: 'none',
+                borderRadius: 6,
+                fontWeight: 600,
+                cursor: loading || !stayIdInput ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Xem Folio theo Stay ID
+            </button>
+          </form>
+        </details>
       </div>
 
       {errorMsg && (
@@ -324,7 +317,7 @@ export default function MyFolioPage() {
           <div style={cardStyle}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16, flexWrap: 'wrap', gap: 8 }}>
               <h2 style={{ margin: 0, color: '#0f172a' }}>
-                Chi tiết thanh toán — Folio #{folio.folio_id} {stay?.stay_id ? `(Stay #${stay.stay_id})` : ''}
+                Chi tiết thanh toán - Folio #{folio.folio_id} {stay?.stay_id ? `(Stay #${stay.stay_id})` : ''}
               </h2>
               <span style={{ padding: '4px 12px', borderRadius: 999, background: '#dbeafe', color: '#1d4ed8', fontSize: 13, fontWeight: 600 }}>
                 Trạng thái Folio: {folio.status || 'OPEN'}
