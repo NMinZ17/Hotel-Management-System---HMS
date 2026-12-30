@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { roomApi } from '../../../lib/api';
+import {
+  housekeepingApi,
+  maintenanceApi,
+  receptionApi,
+  roomApi,
+  serviceOrderApi,
+} from '../../../lib/api';
 import Reveal from '../../../components/common/Reveal';
 
 const shortcuts = [
@@ -36,34 +42,55 @@ const shortcuts = [
 
 export default function StaffDashboard() {
   const [rooms, setRooms] = useState([]);
+  const [reservations, setReservations] = useState([]);
+  const [hkTasks, setHkTasks] = useState([]);
+  const [mtTickets, setMtTickets] = useState([]);
+  const [serviceOrders, setServiceOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   useEffect(() => {
     let mounted = true;
 
-    async function loadRooms() {
-      try {
-        setLoading(true);
-        setError('');
+    async function loadDashboard() {
+      setLoading(true);
+      setError('');
 
-        const response = await roomApi.getAll();
-        const data = response.data;
-        const list = Array.isArray(data)
-          ? data
-          : data?.items ?? data?.rooms ?? [];
+      const [roomRes, resvRes, hkRes, mtRes, soRes] = await Promise.allSettled([
+        roomApi.getAll(),
+        receptionApi.searchReservations(),
+        housekeepingApi.list(),
+        maintenanceApi.list(),
+        serviceOrderApi.list(),
+      ]);
 
-        if (mounted) setRooms(list);
-      } catch (err) {
-        if (mounted) {
-          setError(err.message || 'Không thể tải danh sách phòng.');
-        }
-      } finally {
-        if (mounted) setLoading(false);
+      if (!mounted) return;
+
+      if (roomRes.status === 'fulfilled') {
+        const data = roomRes.value?.data;
+        const list = Array.isArray(data) ? data : data?.items ?? data?.rooms ?? [];
+        setRooms(list);
+      } else {
+        setError(roomRes.reason?.message || 'Không thể tải danh sách phòng.');
       }
+
+      if (resvRes.status === 'fulfilled' && Array.isArray(resvRes.value?.data)) {
+        setReservations(resvRes.value.data);
+      }
+      if (hkRes.status === 'fulfilled' && Array.isArray(hkRes.value?.data)) {
+        setHkTasks(hkRes.value.data);
+      }
+      if (mtRes.status === 'fulfilled' && Array.isArray(mtRes.value?.data)) {
+        setMtTickets(mtRes.value.data);
+      }
+      if (soRes.status === 'fulfilled' && Array.isArray(soRes.value?.data)) {
+        setServiceOrders(soRes.value.data);
+      }
+
+      setLoading(false);
     }
 
-    loadRooms();
+    loadDashboard();
 
     return () => {
       mounted = false;
@@ -114,6 +141,16 @@ export default function StaffDashboard() {
     };
   }, [rooms]);
 
+  const activeBookings = reservations.filter((r) =>
+    ['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(String(r.status || '').toUpperCase())
+  ).length;
+  const openOpsCount =
+    hkTasks.filter((t) => ['PENDING', 'IN_PROGRESS'].includes(String(t.status || '').toUpperCase())).length +
+    mtTickets.filter((t) => ['OPEN', 'IN_PROGRESS'].includes(String(t.status || '').toUpperCase())).length;
+  const pendingServicesCount = serviceOrders.filter((o) =>
+    ['PENDING', 'IN_PROGRESS'].includes(String(o.status || '').toUpperCase())
+  ).length;
+
   const statCards = [
     {
       icon: '▦',
@@ -124,28 +161,28 @@ export default function StaffDashboard() {
       path: '/staff/rooms',
     },
     {
-      icon: '✓',
+      icon: '▣',
       color: 'green',
-      label: 'Phòng còn trống',
-      value: loading ? '...' : roomStats.available,
-      linkLabel: 'Tra cứu phòng',
-      path: '/staff/rooms',
+      label: 'Đặt phòng hiệu lực',
+      value: loading ? '...' : activeBookings,
+      linkLabel: 'Quản lý đặt phòng',
+      path: '/staff/bookings',
     },
     {
-      icon: '♙',
+      icon: '✧',
       color: 'orange',
-      label: 'Phòng đang sử dụng',
-      value: loading ? '...' : roomStats.occupied,
-      linkLabel: 'Xem chi tiết',
-      path: '/staff/rooms',
+      label: 'Dọn phòng & Bảo trì chờ',
+      value: loading ? '...' : openOpsCount,
+      linkLabel: 'Xử lý công việc',
+      path: '/staff/housekeeping',
     },
     {
-      icon: '⚙',
+      icon: '✦',
       color: 'purple',
-      label: 'Phòng bảo trì',
-      value: loading ? '...' : roomStats.maintenance,
-      linkLabel: 'Theo dõi',
-      path: '/staff/housekeeping',
+      label: 'Đơn dịch vụ chờ / đang làm',
+      value: loading ? '...' : pendingServicesCount,
+      linkLabel: 'Nhận dịch vụ',
+      path: '/staff/services',
     },
   ];
 

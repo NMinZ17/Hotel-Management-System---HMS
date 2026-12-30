@@ -19,6 +19,7 @@ const menuItems = [
   { id: 'amenities', label: 'Tiện nghi', icon: 'star' },
   { id: 'bookings', label: 'Đặt phòng', icon: 'calendar' },
   { id: 'housekeeping', label: 'Buồng phòng', icon: 'brush' },
+  { id: 'reviews', label: 'Đánh giá', icon: 'star' },
   { id: 'reports', label: 'Báo cáo', icon: 'chart' },
 ];
 
@@ -697,7 +698,7 @@ export default function AdminLayout({
   return (
     <div className={`admin-layout ${expanded ? 'sidebar-open' : ''}`}>
       <aside
-        className={`admin-sidebar ${expanded ? 'expanded' : ''}`}
+        className={`admin-sidebar ${expanded ? 'expanded' : 'collapsed'}`}
         aria-label="Thanh điều hướng"
       >
         <div className="admin-brand">
@@ -769,14 +770,13 @@ export default function AdminLayout({
             <span className="admin-nav-label">Trợ giúp &amp; hỗ trợ</span>
           </button>
 
-          {!expanded ? (
-            <div className="admin-hotel-short">HMS</div>
-          ) : (
-            <div className="admin-hotel-card">
-              <strong>Khách sạn</strong>
-              <span>Thông tin chưa được cấu hình</span>
-            </div>
-          )}
+          <div className="admin-hotel-short" aria-hidden={expanded}>
+            HMS
+          </div>
+          <div className="admin-hotel-card" aria-hidden={!expanded}>
+            <strong>Khách sạn</strong>
+            <span>Thông tin chưa được cấu hình</span>
+          </div>
         </div>
       </aside>
 
