@@ -130,18 +130,13 @@ const Layout = () => {
                     <strong>{currentUser.full_name || 'Khách hàng'}</strong>
                     <span>{currentUser.email}</span>
                   </div>
-                  <Link
-                    to="/profile"
-                    className="nav-dropdown-item"
-                    onClick={() => setMenuOpen(false)}
-                  >
-                    Thông tin &amp; Lịch sử đặt phòng
+                  <Link to="/profile?tab=info" className="nav-dropdown-item" onClick={() => setMenuOpen(false)}>
+                    Thông tin cá nhân
                   </Link>
-                  <Link
-                    to="/my-folio"
-                    className="nav-dropdown-item"
-                    onClick={() => setMenuOpen(false)}
-                  >
+                  <Link to="/profile?tab=reservations" className="nav-dropdown-item" onClick={() => setMenuOpen(false)}>
+                    Lịch sử đặt phòng
+                  </Link>
+                  <Link to="/profile?tab=folio" className="nav-dropdown-item" onClick={() => setMenuOpen(false)}>
                     Folio của tôi
                   </Link>
                   {isStaffOrAdmin && (
