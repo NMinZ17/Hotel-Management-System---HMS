@@ -4,13 +4,9 @@ import { fetchAllRooms } from '../../lib/fetchAllRooms';
 import ReviewAndMapSection from './ReviewAndMapSection';
 import HeroSlider from '../../components/common/HeroSlider';
 import { roomApi } from '../../lib/api';
-
-const ROOM_IMAGES = [
-  '/images/giuong_don_rong.jpg',
-  '/images/guong_don.jpg',
-  '/images/giuong_doi.jpg',
-  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
-];
+import RoomGallery from '../../components/common/RoomGallery';
+import { roomImage, roomGallery } from '../../lib/roomImages';
+import './guest-ui.css';
 
 const ITEMS_PER_PAGE = 6;
 
@@ -29,6 +25,15 @@ export default function RoomsPage() {
   const [sortBy, setSortBy] = useState('default');
   const [selectedRoomType, setSelectedRoomType] = useState('ALL');
   const [searchError, setSearchError] = useState('');
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const onScroll = () =>
+      setCompact((c) => (c ? window.scrollY > 500 : window.scrollY > 650));
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const [currentPage, setCurrentPage] = useState(1);
   const [detailRoom, setDetailRoom] = useState(null);
@@ -152,7 +157,7 @@ export default function RoomsPage() {
     <div>
       <HeroSlider />
       <main className="main-container">
-        <section className="filter-toolbar">
+        <section className={`filter-toolbar ${compact ? 'compact' : ''}`}>
           <div className="filter-left-group">
             <div className="filter-box">
               <span>Nhận phòng:</span>
@@ -252,7 +257,7 @@ export default function RoomsPage() {
         {!loading && !error && paginatedRooms.length > 0 && (
           <section className="rooms-grid">
             {paginatedRooms.map((room, idx) => {
-              const imgSrc = ROOM_IMAGES[(room.room_id || idx) % ROOM_IMAGES.length];
+              const imgSrc = roomImage(room.room_type);;
               const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
               const amenities = Array.isArray(room.amenities) ? room.amenities : [];
 
@@ -260,9 +265,6 @@ export default function RoomsPage() {
                 <article key={room.room_id} className="room-card">
                   <div className="room-card-image-wrap">
                     <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
-                    <span className="room-badge-top">
-                      Phòng {room.room_number} • Tầng {room.floor}
-                    </span>
                   </div>
 
                   <div className="room-card-body">
@@ -359,11 +361,7 @@ export default function RoomsPage() {
             >
               ✕
             </button>
-            <img
-              src={detailRoom.imageUrl}
-              alt={`Phòng ${detailRoom.room_number}`}
-              style={{ width: '100%', height: 240, objectFit: 'cover', borderRadius: 4, marginBottom: 16 }}
-            />
+            <RoomGallery key={detailRoom.room_id} images={roomGallery(detailRoom.room_type)} alt={`Phòng ${detailRoom.room_number}`} />
             <h2 style={{ fontFamily: 'var(--font-serif)', color: 'var(--hotel-gold)', fontSize: 26, marginBottom: 10 }}>
               Phòng {detailRoom.room_number} — {detailRoom.room_type?.name || 'Phòng'}
             </h2>
