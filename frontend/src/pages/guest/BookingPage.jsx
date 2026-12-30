@@ -1,6 +1,15 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { roomApi, reservationApi } from '../../lib/api';
+
+import { fetchAllRooms } from '../../lib/fetchAllRooms';
+
+const ROOM_IMAGES = [
+  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+  'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
+];
 
 function diffDays(checkIn, checkOut) {
   if (!checkIn || !checkOut) return 1;
@@ -32,13 +41,26 @@ export default function BookingPage() {
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
   const [confirmationData, setConfirmationData] = useState(null);
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
+  const [recommendedRooms, setRecommendedRooms] = useState([]);
+
+  useEffect(() => {
+    const loadRecommended = async () => {
+      try {
+        const response = await fetchAllRooms();
+        const list = Array.isArray(response) ? response : response?.data || [];
+        setRecommendedRooms(list.slice(0, 3));
+      } catch {
+        setRecommendedRooms([]);
+      }
+    };
+    loadRecommended();
+  }, []);
   const validateDates = (checkIn, checkOut) => {
     if (!checkIn || !checkOut) {
       return 'Vui lòng chọn đầy đủ ngày nhận phòng và ngày trả phòng.';
     }
-    const today = new Date().toISOString().split('T')[0];
     if (checkIn < today) {
       return 'Ngày nhận phòng không được nhỏ hơn ngày hiện tại.';
     }
@@ -234,9 +256,19 @@ export default function BookingPage() {
 
   return (
     <div style={{ maxWidth: 1120, margin: '24px auto', padding: '0 20px', color: '#0f172a' }}>
-      <div style={{ marginBottom: 20 }}>
-        <h1 style={{ margin: '0 0 6px 0', fontSize: 26, color: '#0f172a' }}>Tìm kiếm & Đặt phòng</h1>
-        <p style={{ margin: 0, color: '#475569', fontSize: 14 }}>
+      <div style={{ textAlign: 'center', marginBottom: 24 }}>
+        <h1
+          style={{
+            margin: '0 0 6px 0',
+            fontFamily: 'var(--font-serif)',
+            fontSize: 32,
+            color: 'var(--hotel-gold)',
+            letterSpacing: 0.5,
+          }}
+        >
+          ĐẶT PHÒNG
+        </h1>
+        <p style={{ margin: 0, color: 'var(--hotel-muted)', fontSize: 14 }}>
           Chọn ngày lưu trú để xem các hạng phòng còn trống và đặt nhiều phòng trong cùng một đơn.
         </p>
       </div>
@@ -716,6 +748,44 @@ export default function BookingPage() {
             </div>
           </form>
         </div>
+      )}
+      {!hasSearched && recommendedRooms.length > 0 && (
+        <section style={{ marginTop: 12 }}>
+          <h2
+            style={{
+              fontFamily: 'var(--font-serif)',
+              fontSize: 22,
+              color: 'var(--hotel-gold)',
+              letterSpacing: 0.4,
+              marginBottom: 16,
+            }}
+          >
+            PHÒNG GỢI Ý CHO BẠN
+          </h2>
+          <div className="rooms-grid">
+            {recommendedRooms.map((room, idx) => {
+              const imgSrc = ROOM_IMAGES[(room.room_id || idx) % ROOM_IMAGES.length];
+              const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
+              return (
+                <article key={room.room_id} className="room-card">
+                  <div className="room-card-image-wrap">
+                    <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
+                    <span className="room-badge-top">
+                      Phòng {room.room_number} • Tầng {room.floor}
+                    </span>
+                  </div>
+                  <div className="room-card-body">
+                    <h3 className="room-card-title">{room.room_type?.name || 'Phòng nghỉ'}</h3>
+                    <ul className="room-specs-list">
+                      <li><strong>Sức chứa tối đa:</strong> {room.room_type?.max_guests ?? '—'} khách</li>
+                      <li><strong>Giá tham khảo:</strong> {priceText} VNĐ / đêm</li>
+                    </ul>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        </section>
       )}
     </div>
   );

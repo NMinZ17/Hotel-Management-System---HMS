@@ -3,11 +3,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { fetchAllRooms } from '../../lib/fetchAllRooms';
 import ReviewAndMapSection from './ReviewAndMapSection';
 import HeroSlider from '../../components/common/HeroSlider';
+import { roomApi } from '../../lib/api';
 
 const ROOM_IMAGES = [
-  'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?auto=format&fit=crop&w=800&q=80',
-  'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=80',
+  '/images/giuong_don_rong.jpg',
+  '/images/guong_don.jpg',
+  '/images/giuong_doi.jpg',
   'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=80',
 ];
 
@@ -27,6 +28,7 @@ export default function RoomsPage() {
   const [appliedFilter, setAppliedFilter] = useState({ capacity: 0 });
   const [sortBy, setSortBy] = useState('default');
   const [selectedRoomType, setSelectedRoomType] = useState('ALL');
+  const [searchError, setSearchError] = useState('');
 
   const [currentPage, setCurrentPage] = useState(1);
   const [detailRoom, setDetailRoom] = useState(null);
@@ -79,6 +81,10 @@ export default function RoomsPage() {
       );
     }
 
+    if (appliedFilter.typeIds) {
+      result = result.filter((r) => appliedFilter.typeIds.includes(r.room_type_id));
+    }
+
     if (selectedRoomType !== 'ALL') {
       result = result.filter(
         (r) => String(r.room_type_id) === String(selectedRoomType)
@@ -104,8 +110,32 @@ export default function RoomsPage() {
     currentPage * ITEMS_PER_PAGE
   );
 
-  const handleApplySearch = () => {
-    setAppliedFilter({ capacity: Number(capacityInput) || 0 });
+  const handleApplySearch = async () => {
+    setSearchError('');
+    const capacity = Number(capacityInput) || 0;
+    let typeIds = null;
+
+    if (checkIn || checkOut) {
+      if (!checkIn || !checkOut) {
+        setSearchError('Vui lòng chọn cả ngày nhận và ngày trả phòng.');
+        return;
+      }
+      try {
+        const res = await roomApi.searchAvailable({
+          check_in: checkIn,
+          check_out: checkOut,
+          guests: Math.min(40, Math.max(1, capacity)),
+        });
+        typeIds = res.data
+          .filter((item) => item.available_rooms > 0)
+          .map((item) => item.room_type.room_type_id);
+      } catch (err) {
+        setSearchError(err.message || 'Không thể tìm phòng trống.');
+        return;
+      }
+    }
+
+    setAppliedFilter({ capacity, typeIds });
     setCurrentPage(1);
   };
 
@@ -116,7 +146,7 @@ export default function RoomsPage() {
     return [1, '...', current - 1, current, current + 1, '...', total];
   };
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
 
   return (
     <div>
@@ -192,6 +222,7 @@ export default function RoomsPage() {
             </select>
           </div>
         </section>
+        {searchError && <p role="alert" style={{ color: 'var(--status-danger-text)' }}>{searchError}</p>}
 
         <div style={{ textAlign: 'center', marginBottom: 32 }}>
           <h1
