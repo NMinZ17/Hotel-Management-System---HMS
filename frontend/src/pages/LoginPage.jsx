@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { loginSuccess, logout } = useAuth();
   const [mode, setMode] = useState('login');
   const [currentUser, setCurrentUser] = useState(null);
   const [showPassword, setShowPassword] = useState(false);
@@ -41,7 +43,11 @@ export default function LoginPage() {
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (formData.password.length < 6) return 'Mật khẩu cần tối thiểu 6 ký tự.';
+      if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
+      const phone = formData.phone.trim();
+      if (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone)) {
+        return 'Vui lòng nhập số điện thoại hợp lệ.';
+      }
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';
       }
@@ -70,9 +76,8 @@ export default function LoginPage() {
         });
         const { access_token, token, user } = res.data;
         const authToken = access_token || token;
-        if (authToken) localStorage.setItem('token', authToken);
         const userInfo = user || { email: formData.email.trim() };
-        localStorage.setItem('user', JSON.stringify(userInfo));
+        loginSuccess(userInfo, authToken);
         setCurrentUser(userInfo);
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
         setTimeout(() => navigate('/rooms'), 700);
@@ -95,8 +100,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
     setErrorMsg('');
