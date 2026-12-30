@@ -102,7 +102,7 @@ export default function StaffBookingsPage() {
         action={
           <button
             type="button"
-            className="staff-btn"
+            className="staff-action-btn"
             onClick={loadBookings}
             disabled={loading}
           >
@@ -112,18 +112,38 @@ export default function StaffBookingsPage() {
       />
 
       {error && (
-        <div className="staff-notice" style={{ borderLeftColor: '#b91c1c', marginBottom: 16 }}>
-          <p>{error}</p>
-        </div>
-      )}
-      {notice && (
-        <div className="staff-notice" style={{ marginBottom: 16 }}>
-          <p>{notice}</p>
+        <div className="staff-alert staff-alert--error" role="alert">
+          <span>{error}</span>
+          <button
+            type="button"
+            className="staff-alert-close"
+            aria-label="Đóng thông báo"
+            onClick={() => setError('')}
+          >
+            ×
+          </button>
         </div>
       )}
 
-      <div className="staff-filter-bar" style={{ marginBottom: 16, display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'space-between' }}>
-        <div className="staff-tabs">
+      {notice && (
+        <div className="staff-alert staff-alert--success" role="status">
+          <span>{notice}</span>
+          <button
+            type="button"
+            className="staff-alert-close"
+            aria-label="Đóng thông báo"
+            onClick={() => setNotice('')}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
+      <div
+        className="staff-toolbar"
+        style={{ display: 'flex', flexWrap: 'wrap', gap: 12, justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}
+      >
+        <div className="staff-tabs" style={{ marginBottom: 0 }}>
           {TABS.map((t) => (
             <button
               key={t.id}
@@ -138,7 +158,7 @@ export default function StaffBookingsPage() {
 
         <input
           type="search"
-          className="staff-input"
+          className="staff-search-input"
           style={{ maxWidth: 280 }}
           placeholder="Tìm theo mã đơn, số phòng..."
           value={search}
@@ -146,72 +166,78 @@ export default function StaffBookingsPage() {
         />
       </div>
 
-      <div className="staff-card">
-        <div className="staff-table-wrap">
-          <table className="staff-table">
-            <thead>
+      <div className="staff-table-wrapper">
+        <table className="staff-data-table">
+          <thead>
+            <tr>
+              <th>Mã đơn</th>
+              <th>Phòng</th>
+              <th>Nhận phòng</th>
+              <th>Trả phòng</th>
+              <th style={{ textAlign: 'right' }}>Tổng tiền</th>
+              <th>Trạng thái</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.length === 0 ? (
               <tr>
-                <th>Mã đơn</th>
-                <th>Phòng</th>
-                <th>Nhận phòng</th>
-                <th>Trả phòng</th>
-                <th>Tổng tiền</th>
-                <th>Trạng thái</th>
-                <th>Thao tác</th>
+                <td colSpan={7} className="staff-empty">
+                  {loading ? 'Đang tải danh sách đặt phòng...' : 'Không có đơn đặt phòng phù hợp.'}
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={7} style={{ textAlign: 'center', padding: 20 }}>
-                    {loading ? 'Đang tải danh sách đặt phòng...' : 'Không có đơn đặt phòng phù hợp.'}
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((r) => {
-                  const firstRoom = r.rooms?.[0];
-                  const roomText = (r.rooms || []).map((rm) => rm.room_number).join(', ') || '--';
-                  const st = String(r.status || '').toUpperCase();
-                  const canAct = st === 'PENDING' || st === 'CONFIRMED';
-                  return (
-                    <tr key={r.reservation_id}>
-                      <td><strong>#{r.reservation_id}</strong></td>
-                      <td>{roomText}</td>
-                      <td>{firstRoom?.check_in_date || '--'}</td>
-                      <td>{firstRoom?.check_out_date || '--'}</td>
-                      <td>{Number(r.total_price ?? 0).toLocaleString('vi-VN')} ₫</td>
-                      <td>{STATUS_LABELS[st] || st}</td>
-                      <td>
-                        {canAct ? (
-                          <div style={{ display: 'flex', gap: 6 }}>
-                            <button
-                              type="button"
-                              className="staff-btn staff-btn-primary"
-                              disabled={busyId === r.reservation_id}
-                              onClick={() => handleCheckIn(r.reservation_id)}
-                            >
-                              Check-in
-                            </button>
-                            <button
-                              type="button"
-                              className="staff-btn"
-                              disabled={busyId === r.reservation_id}
-                              onClick={() => handleCancel(r.reservation_id)}
-                            >
-                              Hủy
-                            </button>
-                          </div>
-                        ) : (
-                          <span>--</span>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+            ) : (
+              filtered.map((r) => {
+                const firstRoom = r.rooms?.[0];
+                const roomText = (r.rooms || []).map((rm) => rm.room_number).join(', ') || '--';
+                const st = String(r.status || '').toUpperCase();
+                const canAct = st === 'PENDING' || st === 'CONFIRMED';
+                return (
+                  <tr key={r.reservation_id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <strong>#{r.reservation_id}</strong>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{roomText}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{firstRoom?.check_in_date || '--'}</td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{firstRoom?.check_out_date || '--'}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>
+                      {Number(r.total_price ?? 0).toLocaleString('vi-VN')} ₫
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      <span className={`staff-status staff-status-${st.toLowerCase()}`}>
+                        {STATUS_LABELS[st] || st}
+                      </span>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {canAct ? (
+                        <div className="staff-action-group">
+                          <button
+                            type="button"
+                            className="staff-action-btn staff-action-btn--primary"
+                            disabled={busyId === r.reservation_id}
+                            onClick={() => handleCheckIn(r.reservation_id)}
+                          >
+                            Check-in
+                          </button>
+                          <button
+                            type="button"
+                            className="staff-action-btn staff-action-btn--danger"
+                            disabled={busyId === r.reservation_id}
+                            onClick={() => handleCancel(r.reservation_id)}
+                          >
+                            Hủy
+                          </button>
+                        </div>
+                      ) : (
+                        <span>--</span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );
