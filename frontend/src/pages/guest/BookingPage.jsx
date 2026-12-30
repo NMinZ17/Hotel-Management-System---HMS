@@ -213,6 +213,7 @@ export default function BookingPage() {
     try {
       const res = await reservationApi.create(payload);
       setConfirmationData(res.data);
+      ssetBookingLines([]);
       const bookedCounts = new Map();
       bookingLines.forEach((line) => {
         bookedCounts.set(line.room_type_id, (bookedCounts.get(line.room_type_id) || 0) + 1);
@@ -381,7 +382,8 @@ export default function BookingPage() {
 
       {/* Phiếu xác nhận đặt phòng từ API */}
       {confirmationData && (
-        <div role="status" className="g-card g-ticket">
+        <div className="g-overlay">
+        <div role="dialog" aria-modal="true" aria-label="Đặt phòng thành công" className="g-card g-ticket">
           <div className="g-check">✓</div>
           <h2>Đặt phòng thành công!</h2>
           <p className="g-muted">
@@ -423,6 +425,7 @@ export default function BookingPage() {
             <Link to="/profile?tab=reservations" className="g-btn g-btn-main">Xem đơn của tôi</Link>
             <button type="button" className="g-btn" onClick={() => setConfirmationData(null)}>Đóng</button>
           </div>
+        </div>
         </div>
       )}
 
