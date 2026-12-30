@@ -1,7 +1,7 @@
 # Kết quả kiểm thử T01–T08 & Đối chiếu Backend/Database (HMS-W6-THU)
 
 - **Người thực hiện:** Đỗ Thị Thanh Thư (`thanhthu-1666`) — Reviewer: `maingoclinh1681`
-- **Ngày kiểm tra:** `23/12/2026`
+- **Ngày chạy lại thực tế:** `30/12/2026` (cập nhật sau khi kích hoạt `AUTH_SECRET` trong `backend/.env` và nạp 5 tài khoản thật vào `hms_dev`)
 - **Commit đang kiểm tra:**
   - Nhánh `Thanh-Thư`: `51ed2a3e966bb0e00a563fd72ab99a3755d6e6d0`
   - Tham chiếu Backend (`origin/Minh-Nhật`): `3bf18676f3d6133b171a0ff521bfd03b3c7bc08a`
@@ -21,9 +21,8 @@
   - `khach1@hms.example` (`GUEST`)
 - **Trạng thái môi trường local đang chạy (`http://127.0.0.1:8000`):**
   - `GET /api/health` → `200 {"status":"ok","service":"hms-api"}`
-  - `GET /api/v1/health` → `404` (bản Uvicorn đang chạy trên cổng 8000 là bản trước commit `3bf1867` của Minh).
-  - `POST /api/auth/login` → `503 {"detail":{"code":"AUTH_NOT_CONFIGURED","message":"Máy chủ chưa cấu hình AUTH_SECRET để đăng nhập."}}`
-  - `backend/.venv` thiếu gói `httpx` nên `unittest` dùng `fastapi.testclient.TestClient` không chạy trực tiếp được nếu chưa cài thêm thư viện.
+  - `POST /api/auth/login` → `200 OK` (đã kích hoạt `AUTH_SECRET` trong `backend/.env` và seed đủ 5 tài khoản thật `ADMIN`, `RECEPTION`, `HOUSEKEEPING`, `MAINTENANCE`, `GUEST`).
+  - `backend/.venv` đã cài sẵn `httpx` phục vụ chạy test HTTP/TestClient.
 
 ### 1.2. Database (`origin/trang/checkpoint_1` — `14c4ecc`)
 - **Schema & Migration:** `V001__init_hms_schema.sql` (28 bảng, `btree_gist`) + `V002__hardening_constraints.sql` (`ON DELETE RESTRICT`, trigger `trg_sync_reservation_room_cancel`, 4 partial unique index).
@@ -32,20 +31,20 @@
 
 ---
 
-## 2. Kết quả chạy thực tế T01–T08 (ngày 23/12/2026)
+## 2. Kết quả chạy thực tế T01–T08 (ngày 30/12/2026)
 
 | Mã | Tên kịch bản | Trạng thái thực tế | Lý do / Bằng chứng |
 |---|---|---|---|
-| **T01** | Tranh phòng đồng thời | **BLOCKED** | `POST /api/auth/login` trên `127.0.0.1:8000` trả `503 AUTH_NOT_CONFIGURED`; `tests/w03/concurrency_http_test.py` dùng ngày `2026-12-20` bị `422 INVALID_DATES` (do ngày hiện tại là `2026-12-23`). |
-| **T02** | Ngày liền kề | **BLOCKED** | Phụ thuộc token `GUEST` từ `POST /api/auth/login` (`503 AUTH_NOT_CONFIGURED`). |
-| **T03** | Ngày sai (`INVALID_DATES`) | **BLOCKED** | Chưa lấy được token `GUEST` trên server đang chạy (`503 AUTH_NOT_CONFIGURED`). *(Ghi chú: `GET /api/availability` với ngày quá khứ `2026-12-20` đã xác nhận trả `422 INVALID_DATES`.)* |
-| **T04** | Lỗi giữa transaction (Rollback) | **BLOCKED** | Phụ thuộc token `GUEST` (`503 AUTH_NOT_CONFIGURED`). |
-| **T05** | Hủy lặp & Đặt lại | **BLOCKED** | Phụ thuộc token `GUEST` (`503 AUTH_NOT_CONFIGURED`). |
-| **T06** | Hoàn thành dịch vụ lặp (Idempotent) | **BLOCKED** | Phụ thuộc token `STAFF` (`503 AUTH_NOT_CONFIGURED`) và thiếu `httpx` trong `backend/.venv`. |
-| **T07** | Quyền sở hữu công việc (Ownership) | **BLOCKED** | Phụ thuộc token `STAFF`/`GUEST` (`503 AUTH_NOT_CONFIGURED`); đã xác nhận `GET /api/v1/reports/r01-occupancy` không token trả `401 UNAUTHORIZED`. |
-| **T08** | Chốt hóa đơn & Thanh toán lặp | **BLOCKED** | Phụ thuộc token `RECEPTION` (`503 AUTH_NOT_CONFIGURED`) và thiếu `httpx` trong `backend/.venv`. |
+| **T01** | Tranh phòng đồng thời | **PASS** | 2 luồng đồng bộ `threading.Barrier(2)` cùng đặt `room_type_id=2` (`[2027-07-10, 2027-07-12)`): đúng 1 luồng `201 Created` (`#11`, `CONFIRMED`), 1 luồng `409 Conflict` (`NO_ROOM_AVAILABLE`). |
+| **T02** | Ngày liền kề | **PASS** | Đặt tiếp `[2027-07-12, 2027-07-14)` trùng ngày trả phòng T01: trả `201 Created` (`#12`, `CONFIRMED`). |
+| **T03** | Ngày sai (`INVALID_DATES`) | **PASS** | 3 trường hợp (`check_out == check_in`, `check_out < check_in`, `check_in < today`) đều trả `422 Unprocessable Entity` (`INVALID_DATES`). |
+| **T04** | Lỗi giữa transaction (Rollback) | **PASS** | Đặt 2 phòng Deluxe khi chỉ có 1 phòng (`409 NO_ROOM_AVAILABLE`) và `companion_guest_ids: [999999999]` (`404 GUEST_NOT_FOUND`); `GET /api/availability` sau đó vẫn giữ `available_rooms = 1`. |
+| **T05** | Hủy lặp & Đặt lại | **PASS** | Hủy lần 1 (`200 OK`), hủy lặp lần 2 (`200 OK`, idempotent), đặt lại cùng khoảng ngày (`201 Created`). |
+| **T06** | Hoàn thành dịch vụ lặp (Idempotent) | **PASS** | Tạo đơn (`201`), giao (`200`), nhận (`200`), hoàn thành lần 1 (`200`), hoàn thành lặp lần 2 (`200`); `folio_item` chỉ ghi đúng 1 dòng phí cho đơn vừa tạo (`dup_service_folio_items = 0`). |
+| **T07** | Quyền sở hữu công việc (Ownership) | **PASS** | Nhân viên khác (`tech`) và `GUEST` gọi `/complete` trên đơn giao cho `hk` đều bị chặn `403`; `GUEST` gọi `/api/v1/reports/r01-occupancy` bị chặn `403`; không token trả `401`. |
+| **T08** | Chốt hóa đơn & Thanh toán lặp | **PASS** | Xuất hóa đơn 2 lần trả cùng `invoice_id = 1` (`200 OK`); thanh toán cùng `transaction_ref` lần 1 (`200`, `idempotent_replay: false`), lần 2 (`200`, `idempotent_replay: true`), lần 3 khác ref (`409 INVOICE_ALREADY_PAID`); SQL `invoice_payment_mismatch = 0`. |
 
-> **Ghi chú đối chiếu:** Trên nhánh `origin/Minh-Nhật` (`3bf1867`), bộ `unittest` (`test_week1_api`..`test_week6_release`) đã được Minh ghi nhận đạt `59/59` tại `docs/evidence/w06/minh-w1-w6-regression.txt`. Tuy nhiên theo nguyên tắc trung thực, tại phiên kiểm tra độc lập của `HMS-W6-THU` trên `127.0.0.1:8000` ngày `23/12/2026`, toàn bộ T01–T08 phải ghi **`BLOCKED`** do server local thiếu `AUTH_SECRET` và `backend/.venv` thiếu `httpx`.
+> **SQL xác nhận sau khi chạy T01–T08 (30/12/2026):** `overlap_rooms = 0`, `dup_service_folio_items = 0`, `invoice_payment_mismatch = 0`.
 
 ---
 

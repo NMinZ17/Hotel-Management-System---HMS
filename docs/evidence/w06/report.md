@@ -10,7 +10,7 @@
 | Hạng mục | Trạng thái | Ghi chú thực tế |
 |---|---|---|
 | Rà soát Backend (`origin/Minh-Nhật` `3bf1867`) & DB (`origin/trang/checkpoint_1` `14c4ecc`) | **DONE** | Đã rà soát đầy đủ router, 5 tài khoản demo, 28 bảng (`V001`+`V002`), seed & SQL R01–R06. |
-| Chạy kiểm thử **T01–T08** trên môi trường local (`127.0.0.1:8000`) | **BLOCKED** | Server Uvicorn đang chạy thiếu `AUTH_SECRET` (`POST /api/auth/login` → `503 AUTH_NOT_CONFIGURED`) và `backend/.venv` thiếu `httpx`. Chi tiết tại [w06-t01-t08-results.md](../../testing/w06-t01-t08-results.md). |
+| Chạy kiểm thử **T01–T08** trên môi trường local (`127.0.0.1:8000`) | **PASS (8/8)** | Đã chạy lại thực tế ngày `30/12/2026` sau khi cấu hình `AUTH_SECRET` và seed 5 tài khoản thật; 8/8 ca đạt và SQL đối chiếu 0 lỗi (`overlap_rooms=0`, `dup_service_folio_items=0`, `invoice_payment_mismatch=0`). Chi tiết tại [w06-t01-t08-results.md](../../testing/w06-t01-t08-results.md). |
 | Kiểm tra routing/proxy/restart & phân quyền 3 vai trò trên Cloud **VM1** | **PENDING (cần chạy trên VM1)** | Chưa có SSH tới Cloud VM1 thật; cấu hình `infra/nginx/hms.conf` và script `infra/nginx/verify-vm1.sh` đã sẵn sàng (đã kiểm tra trước đó trên Docker VM1 ở Tuần 5). |
 | Tập hợp hồ sơ 6 tuần & phát hành | **DONE** | Đã tổng hợp tại `docs/release/6-week-summary.md` và `docs/release/demo-rehearsal-checklist.md`. |
 
