@@ -1,14 +1,14 @@
 /* ===== STAFF LAYOUT (ĐỒNG BỘ PHONG CÁCH & CHUYỂN ĐỘNG VỚI ADMIN) ===== */
 
 .staff-layout {
-  --brand-dark: #1c2b36;
-  --brand: #2b6a7a;
-  --brand-light: #4f93a3;
-  --brand-soft: #a8cdd6;
-  --surface: #f3f4ef;
-  --border: #e3e7e4;
-  --text-main: #1d2a33;
-  --text-muted: #6b7a85;
+  --brand-dark: #111318;
+  --brand: #5c432c;
+  --brand-light: #c5a059;
+  --brand-soft: #efe9dc;
+  --surface: #f4f2ee;
+  --border: #e4ded2;
+  --text-main: #1c1917;
+  --text-muted: #6b655c;
 
   --sidebar-collapsed: 76px;
   --sidebar-expanded: 250px;
@@ -17,9 +17,12 @@
 
   min-height: 100vh;
   min-height: 100dvh;
-  background: var(--surface);
+  background:
+    radial-gradient(circle at 12% 0%, rgba(197, 160, 89, 0.14) 0%, transparent 42%),
+    radial-gradient(circle at 92% 18%, rgba(92, 67, 44, 0.08) 0%, transparent 38%),
+    linear-gradient(180deg, #f7f4ee 0%, #efebe2 100%);
   color: var(--text-main);
-  font-family: 'Be Vietnam Pro', Arial, sans-serif;
+  font-family: 'Inter', 'Be Vietnam Pro', system-ui, sans-serif;
 }
 
 .staff-layout,
@@ -38,7 +41,8 @@
 
   width: var(--sidebar-collapsed);
   padding: 20px var(--rail-padding);
-  background: var(--brand-dark);
+  background: linear-gradient(180deg, #111318 0%, #1c1814 100%);
+  border-right: 1px solid rgba(197, 160, 89, 0.22);
   color: #ffffff;
 
   display: flex;
@@ -97,7 +101,7 @@
   margin-top: 4px;
   font-size: 9px;
   letter-spacing: 1px;
-  color: #86b7bf;
+  color: #d4b26f;
   white-space: nowrap;
   opacity: 0;
   max-height: 0;
@@ -124,7 +128,7 @@
   border: 0;
   border-radius: 8px;
   background: transparent;
-  color: #cfd9df;
+  color: #e6dfd5;
   text-decoration: none;
 
   display: flex;
@@ -147,19 +151,19 @@
 }
 
 .staff-menu-toggle {
-  background: #243643;
+  background: #231e19;
   color: #ffffff;
 }
 
 .staff-menu-toggle:hover {
-  background: #2c4252;
+  background: #332a21;
 }
 
 .staff-menu-title {
   height: 45px;
   min-height: 45px;
   padding: 20px 8px 10px;
-  color: #8fb3ba;
+  color: #c5a059;
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.8px;
@@ -261,7 +265,8 @@
 .staff-hotel-card {
   padding: 12px 14px;
   border-radius: 8px;
-  background: #243643;
+  background: #231e19;
+  border: 1px solid rgba(197, 160, 89, 0.25);
   display: flex;
   flex-direction: column;
   gap: 3px;
@@ -303,8 +308,10 @@
   height: 70px;
   min-height: 70px;
   padding: 0 30px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--border);
+  box-shadow: 0 2px 12px rgba(17, 19, 24, 0.04);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -353,7 +360,8 @@
   width: 38px;
   height: 38px;
   border-radius: 50%;
-  background: #e0eced;
+  background: var(--brand-soft);
+  border: 1px solid rgba(197, 160, 89, 0.45);
   color: var(--brand);
   display: grid;
   place-items: center;
@@ -374,9 +382,9 @@
 }
 
 .staff-logout:hover {
-  background: #eef4f5;
-  border-color: var(--brand-soft);
-  color: var(--brand);
+  background: var(--brand-soft);
+  border-color: var(--brand-light);
+  color: var(--brand-dark);
 }
 
 .staff-content {

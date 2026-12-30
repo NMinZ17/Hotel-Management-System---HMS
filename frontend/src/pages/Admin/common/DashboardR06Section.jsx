@@ -124,7 +124,7 @@ export default function DashboardR06Section({ onOpenReports }) {
     },
     {
       code: 'R06',
-      title: 'Vận hành & Hài lòng khách',
+      title: 'Vận hành & Đánh giá',
       metrics: [
         {
           label: 'Dọn phòng / Thời gian sửa TB',
@@ -134,7 +134,7 @@ export default function DashboardR06Section({ onOpenReports }) {
           )}`,
         },
         {
-          label: 'Điểm hài lòng khách',
+          label: 'Điểm đánh giá',
           value: formatDecimal(data.R06?.guest_satisfaction?.avg_rating, '/ 5 ★'),
         },
       ],
@@ -167,10 +167,7 @@ export default function DashboardR06Section({ onOpenReports }) {
           {cards.map((card) => (
             <article className="dashboard-r06-card" key={card.code}>
               <div className="dashboard-r06-head">
-                <strong>
-                  <span className="report-code-pill">{card.code}</span>
-                  {card.title}
-                </strong>
+                <strong>{card.title}</strong>
                 <span className="panel-time">
                   {data[card.code] ? 'Đã cập nhật' : 'Chưa có dữ liệu'}
                 </span>

@@ -1,11 +1,50 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+
+const DEMO_ACCOUNTS = [
+  {
+    label: 'Admin (Quản trị)',
+    user: { user_id: 1, employee_id: 1, full_name: 'Quản trị viên (Mẫu)', email: 'admin@hms.example', role: 'ADMIN', roles: ['ADMIN'] },
+    redirect: '/admin',
+  },
+  {
+    label: 'Lễ tân',
+    user: { user_id: 2, employee_id: 2, full_name: 'Lễ tân (Mẫu)', email: 'letan@hms.example', role: 'RECEPTION', roles: ['RECEPTION'] },
+    redirect: '/staff/reception',
+  },
+  {
+    label: 'Buồng phòng',
+    user: { user_id: 3, employee_id: 3, full_name: 'Buồng phòng (Mẫu)', email: 'buongphong@hms.example', role: 'HOUSEKEEPING', roles: ['HOUSEKEEPING'] },
+    redirect: '/staff/housekeeping',
+  },
+  {
+    label: 'Kỹ thuật',
+    user: { user_id: 4, employee_id: 4, full_name: 'Kỹ thuật (Mẫu)', email: 'kythuat@hms.example', role: 'MAINTENANCE', roles: ['MAINTENANCE'] },
+    redirect: '/staff/housekeeping',
+  },
+  {
+    label: 'Khách hàng',
+    user: { user_id: 5, full_name: 'Khách hàng (Mẫu)', email: 'khach1@hms.example', role: 'GUEST', roles: ['GUEST'] },
+    redirect: '/rooms',
+  },
+];
 
 export default function LoginPage() {
   const navigate = useNavigate();
+  const { loginSuccess, logout } = useAuth();
   const [mode, setMode] = useState('login');
-  const [currentUser, setCurrentUser] = useState(null);
+  const [currentUser, setCurrentUser] = useState(() => {
+    const savedUser = localStorage.getItem('user');
+    if (!savedUser) return null;
+    try {
+      return JSON.parse(savedUser);
+    } catch {
+      localStorage.removeItem('user');
+      return null;
+    }
+  });
   const [showPassword, setShowPassword] = useState(false);
 
   const [formData, setFormData] = useState({
@@ -20,16 +59,14 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  useEffect(() => {
-    const savedUser = localStorage.getItem('user');
-    if (savedUser) {
-      try {
-        setCurrentUser(JSON.parse(savedUser));
-      } catch {
-        localStorage.removeItem('user');
-      }
-    }
-  }, []);
+  const handleDemoLogin = (account) => {
+    const demoToken = `demo-token-${account.user.role.toLowerCase()}`;
+    loginSuccess(account.user, demoToken);
+    setCurrentUser(account.user);
+    setErrorMsg('');
+    setSuccessMsg(`Đã đăng nhập mẫu với vai trò ${account.label}. Đang chuyển hướng...`);
+    setTimeout(() => navigate(account.redirect), 350);
+  };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -95,8 +132,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
+    logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
     setErrorMsg('');
@@ -320,6 +356,38 @@ export default function LoginPage() {
               </button>
             </>
           )}
+        </div>
+        <div
+          style={{
+            marginTop: 20,
+            paddingTop: 16,
+            borderTop: '1px solid var(--hotel-input-border)',
+          }}
+        >
+          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
+            Đăng nhập nhanh tài khoản mẫu (xem giao diện theo vai trò):
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+            {DEMO_ACCOUNTS.map((acc) => (
+              <button
+                key={acc.user.email}
+                type="button"
+                onClick={() => handleDemoLogin(acc)}
+                style={{
+                  padding: '6px 10px',
+                  fontSize: 12,
+                  fontWeight: 600,
+                  borderRadius: 4,
+                  border: '1px solid var(--hotel-gold)',
+                  backgroundColor: 'transparent',
+                  color: 'var(--hotel-gold)',
+                  cursor: 'pointer',
+                }}
+              >
+                {acc.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
     </div>

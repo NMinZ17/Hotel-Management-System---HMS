@@ -687,24 +687,24 @@
 }
 
 .report-banner {
-  padding: 14px 18px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--brand);
-  background: #f5f9fa;
-  font-size: 12px;
+  padding: 10px 14px;
+  border-radius: 5px;
+  border: none;
+  border-left: 3px solid var(--brand);
+  background: rgba(92, 67, 44, 0.06);
+  font-size: 12.5px;
   color: var(--text-main);
-  line-height: 1.55;
+  line-height: 1.5;
 }
 
 .report-banner--warn {
   border-left-color: var(--warning);
-  background: #fffaf0;
+  background: rgba(217, 119, 6, 0.08);
 }
 
 .report-banner--error {
-  border-left-color: #b3402f;
-  background: #fdf3f2;
+  border-left-color: #b91c1c;
+  background: rgba(220, 38, 38, 0.07);
 }
 
 .report-banner strong {
