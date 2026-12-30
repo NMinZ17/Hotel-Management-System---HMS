@@ -22,19 +22,39 @@ const getCurrentUser = () => {
   }
 };
 
-const isStaffUser = (user) => {
-  const roles = Array.isArray(user?.roles)
-    ? user.roles.map((r) => String(r).toUpperCase())
-    : user?.role
-      ? [String(user.role).toUpperCase()]
-      : [];
-  return roles.some((r) => ['ADMIN', 'RECEPTION', 'STAFF'].includes(r));
+const getUserRoles = (user) => {
+  if (!user) return [];
+  const roles = [];
+  if (user.role) roles.push(String(user.role).toUpperCase());
+  if (Array.isArray(user.roles)) {
+    user.roles.forEach((r) => {
+      const name = typeof r === 'string' ? r : r?.name || r?.code || '';
+      if (name) roles.push(String(name).toUpperCase());
+    });
+  }
+  return roles;
 };
+
+const isStaffUser = (user) =>
+  getUserRoles(user).some((r) =>
+    ['ADMIN', 'RECEPTION', 'RECEPTIONIST', 'STAFF', 'HOUSEKEEPING', 'MAINTENANCE', 'ACCOUNTANT'].includes(r)
+  );
+
+const isAdminUser = (user) => getUserRoles(user).includes('ADMIN');
 
 const StaffRoute = ({ children }) => {
   const token = localStorage.getItem('token');
   const user = getCurrentUser();
   if (!token || !isStaffUser(user)) {
+    return <Navigate to="/rooms" replace />;
+  }
+  return children;
+};
+
+const AdminRoute = ({ children }) => {
+  const token = localStorage.getItem('token');
+  const user = getCurrentUser();
+  if (!token || !isAdminUser(user)) {
     return <Navigate to="/rooms" replace />;
   }
   return children;
@@ -79,6 +99,7 @@ const Layout = () => {
   };
 
   const isStaffOrAdmin = isStaffUser(currentUser);
+  const isAdmin = isAdminUser(currentUser);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
@@ -148,6 +169,15 @@ const Layout = () => {
                       Trang Lễ tân / Staff
                     </Link>
                   )}
+                  {isAdmin && (
+                    <Link
+                      to="/admin"
+                      className="nav-dropdown-item"
+                      onClick={() => setMenuOpen(false)}
+                    >
+                      Trang Quản trị (Admin)
+                    </Link>
+                  )}
                   <button
                     type="button"
                     className="nav-dropdown-item danger"
@@ -187,7 +217,14 @@ function App() {
             <Route path="/my-folio" element={<MyFolioPage />} />
           </Route>
           <Route path="/login" element={<LoginPage />} />
-          <Route path="/admin/*" element={<AdminApp />} />
+          <Route
+            path="/admin/*"
+            element={
+              <AdminRoute>
+                <AdminApp />
+              </AdminRoute>
+            }
+          />
           <Route
             path="/staff/*"
             element={

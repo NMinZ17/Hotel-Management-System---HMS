@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Request
 from app.db import get_db, get_tx
 from app.deps import CurrentUser, current_user, load_user
 from app.errors import ApiError, conflict, unauthorized
-from app.schemas import LoginRequest, RegisterRequest, TokenOut, UserOut, ProfileUpdateRequest
+from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenOut, UserOut
 from app.security import create_token, hash_password, verify_password
 from app.services.booking import ID_LOCK, next_id
 
@@ -94,6 +94,7 @@ def login(body: LoginRequest, request: Request) -> TokenOut:
 def me(user: CurrentUser = Depends(current_user)) -> UserOut:
     return _user_out(user)
 
+
 @router.patch("/me", response_model=UserOut, summary="Cập nhật thông tin cá nhân")
 def update_me(
     body: ProfileUpdateRequest,
@@ -102,18 +103,22 @@ def update_me(
 ) -> UserOut:
     with get_tx(request) as connection:
         if user.guest_id is not None:
-            connection.execute(
-                "UPDATE guest SET full_name = %s, phone = %s WHERE user_id = %s",
-                (
-                    body.full_name.strip(),
-                    body.phone.strip() if body.phone else "",
-                    user.user_id,
-                ),
-            )
+            if body.phone is not None:
+                connection.execute(
+                    "UPDATE guest SET full_name = %s, phone = %s WHERE guest_id = %s",
+                    (body.full_name, body.phone, user.guest_id),
+                )
+            else:
+                connection.execute(
+                    "UPDATE guest SET full_name = %s WHERE guest_id = %s",
+                    (body.full_name, user.guest_id),
+                )
         elif user.employee_id is not None:
             connection.execute(
-                "UPDATE employee SET full_name = %s WHERE user_id = %s",
-                (body.full_name.strip(), user.user_id),
+                "UPDATE employee SET full_name = %s WHERE employee_id = %s",
+                (body.full_name, user.employee_id),
             )
         updated = load_user(connection, user.user_id)
+    if updated is None:
+        raise unauthorized("Tài khoản không tồn tại hoặc đã bị khóa.")
     return _user_out(updated)

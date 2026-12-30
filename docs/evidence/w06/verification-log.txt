@@ -1,0 +1,52 @@
+=== W06 VERIFICATION LOG (HMS-W6-THU) ===
+Date: 2026-12-23
+Branch: Thanh-Thu (51ed2a3e966bb0e00a563fd72ab99a3755d6e6d0)
+Ref Backend: origin/Minh-Nhat (3bf18676f3d6133b171a0ff521bfd03b3c7bc08a)
+Ref Database: origin/trang/checkpoint_1 (14c4ecc24b2f487624c54828b228d5a369c44d1e)
+
+[1] Local Backend Health & Endpoints (http://127.0.0.1:8000):
+$ curl.exe -s http://127.0.0.1:8000/api/health
+{"status":"ok","service":"hms-api"}
+
+$ curl.exe -s http://127.0.0.1:8000/api/v1/health
+{"detail":"Not Found"}
+
+$ curl.exe -s "http://127.0.0.1:8000/api/availability?check_in=2027-01-10&check_out=2027-01-12&guests=2&room_type_id=2"
+[{"room_type":{"room_type_id":2,"name":"Deluxe","max_guests":3,"base_price":"1200000.00"},"available_rooms":1,"nights":2,"nightly_price":"1200000.00","total_price":"2400000.00"}]
+
+$ curl.exe -s -w "\nHTTP:%{http_code}\n" http://127.0.0.1:8000/api/v1/reports/r01-occupancy
+{"detail":{"code":"UNAUTHORIZED","message":"Cần đăng nhập để thực hiện thao tác này."}}
+HTTP:401
+
+[2] Demo Account Login Probe:
+POST /api/auth/login (admin@hms.example, letan@hms.example, buongphong@hms.example, kythuat@hms.example, khach1@hms.example)
+-> HTTP 503 {"detail":{"code":"AUTH_NOT_CONFIGURED","message":"Máy chủ chưa cấu hình AUTH_SECRET để đăng nhập."}}
+
+[3] Independent W3 Script (tests/w03/concurrency_http_test.py):
+[2026-12-23 23:46:00.696] Target API: http://127.0.0.1:8000 | room_type_id=2 | T01=[2026-12-20, 2026-12-22)
+[2026-12-23 23:46:00.766] Health: HTTP 200 -> {'status': 'ok', 'service': 'hms-api'}
+[2026-12-23 23:46:00.796] Availability pre-check: HTTP 422 -> {'detail': {'code': 'INVALID_DATES', 'message': 'Ngày nhận phòng không được ở quá khứ.'}}
+[2026-12-23 23:46:00.796] ABORT: Target room_type_id has no availability for T01 range.
+
+[4] Backend Unittest Check (backend/.venv):
+$ .\.venv\Scripts\python.exe -W ignore -m unittest tests.test_week3_api tests.test_week4_api -v
+RuntimeError: The starlette.testclient module requires the httpx2 package to be installed.
+
+[5] VM1 Cloud Environment Check:
+- Docker lab VM1/VM2/VM3 hiện chưa khởi động trong phiên này; chưa có SSH tới Cloud VM1 thật.
+- Trạng thái kiểm tra routing/proxy/restart/RBAC trực tiếp trên Cloud VM1: PENDING (cần chạy bash infra/nginx/verify-vm1.sh trên VM1).
+
+=== W06 RE-RUN T01-T08 LIVE HTTP & SQL VERIFICATION ===
+Date: 2026-12-30
+Target: http://127.0.0.1:8000 + PostgreSQL hms_dev
+Tokens OK: ADMIN (admin@hms.example), RECEPTION (letan@hms.example), HOUSEKEEPING (hk@hms.example), MAINTENANCE (tech@hms.example), GUEST1 (khach1@hms.example), GUEST2 (khach2_w6@hms.example)
+
+T01: [201, 409] (Reservation #11 CONFIRMED, second thread 409 NO_ROOM_AVAILABLE)
+T02: 201 Created (Reservation #12 CONFIRMED for adjacent dates 2027-07-12..2027-07-14)
+T03: 422, 422, 422 (INVALID_DATES for same-day, reversed, and past check-in)
+T04: T04a 409 NO_ROOM_AVAILABLE, T04b 404 GUEST_NOT_FOUND, availability after = 1 room
+T05: cancel1=200, cancel2=200, rebook=201
+T06: create=201, assign=200, claim=200, comp1=200, comp2=200 (no duplicate folio_item)
+T07: other_staff=403, guest_staff=403, guest_report=403, unauth=401
+T08: inv1=200 (#1), inv2=200 (#1), pay1=200 (replay=False), pay2=200 (replay=True), pay3=409 INVOICE_ALREADY_PAID
+SQL VERIFY: overlap_rooms=0, dup_service_folio_items=0, invoice_payment_mismatch=0

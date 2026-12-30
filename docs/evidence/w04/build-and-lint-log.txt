@@ -1,0 +1,30 @@
+# HMS Tuần 4 – Log kiểm tra Build & ESLint (HMS-W4-THU)
+Thời điểm chạy: 2026-12-08 23:02:28 (+07:00)
+Nhánh local: Thanh-Thư
+
+1) Lệnh build Frontend:
+$ npm --prefix frontend run build
+
+> frontend@0.0.0 build
+> vite build
+
+vite v8.3.8 building client environment for production...
+transforming...
+✓ 126 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.47 kB │ gzip:   0.30 kB
+dist/assets/index-BrgLSiIL.css   49.36 kB │ gzip:   9.60 kB
+dist/assets/index-CfroN8s4.js   486.24 kB │ gzip: 142.41 kB
+
+✓ built in 192ms
+BUILD_EXIT=0
+
+2) Lệnh ESLint cho toàn bộ phạm vi W4 đã tạo/cập nhật:
+$ npx --prefix frontend eslint frontend/src/lib/api.js frontend/src/pages/staff frontend/src/pages/Admin/AdminLayout.jsx frontend/src/pages/Admin/common/DashboardR06Section.jsx frontend/src/pages/Admin/common/reportContracts.js frontend/src/pages/Admin/views/ReportsPage.jsx
+LINT_EXIT=0 (0 errors, 0 warnings)
+
+3) Kiểm tra Backend local:
+$ Invoke-RestMethod -Uri "http://localhost:8000/api/health" -TimeoutSec 2
+BACKEND_LOCAL=OFFLINE
+(Ghi chú đối chiếu git fetch origin ngày 2026-12-08: nhánh origin/Minh-Nhật mới ở commit 1f6230c Tuần 3, chưa có các endpoint Tuần 4 /api/service-orders, /api/housekeeping-tasks, /api/maintenance-tickets và /api/v1/reports/*.)
