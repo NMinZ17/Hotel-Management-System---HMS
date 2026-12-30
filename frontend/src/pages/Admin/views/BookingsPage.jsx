@@ -1,143 +1,273 @@
-﻿
-import { useEffect, useMemo, useState } from 'react';
-import { receptionApi } from '../../../lib/api.js';
-import CrudPage from '../common/CrudPage.jsx';
-import { StatusTag } from '../common/ui.jsx';
-import { fmtDate, money, optionsOf } from '../common/utils.js';
+﻿import { useCallback, useEffect, useMemo, useState } from 'react';
+import { receptionApi, reservationApi } from '../../../lib/api.js';
+import { PageHead, Stat, StatusTag } from '../common/ui.jsx';
+import { fmtDate, money } from '../common/utils.js';
 
 const BOOKING_STATUS = {
-  pending: { label: 'Chờ xác nhận', tone: 'warning' },
-  confirmed: { label: 'Đã xác nhận', tone: 'success' },
-  checkedin: { label: 'Đang lưu trú', tone: 'info' },
-  checkedout: { label: 'Đã trả phòng', tone: 'neutral' },
-  cancelled: { label: 'Đã hủy', tone: 'danger' },
+  PENDING: { label: 'Chờ xác nhận', tone: 'warning' },
+  CONFIRMED: { label: 'Đã xác nhận', tone: 'success' },
+  CHECKED_IN: { label: 'Đang lưu trú', tone: 'info' },
+  CHECKED_OUT: { label: 'Đã trả phòng', tone: 'neutral' },
+  CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 };
 
-const BOOKING_SOURCES = ['Website', 'Booking.com', 'Agoda', 'Trực tiếp'];
-
-const bookingsConfig = {
-  title: 'Đặt phòng',
-  subtitle: 'Theo dõi đặt phòng, nhận phòng và trả phòng.',
-  addLabel: 'Tạo đặt phòng',
-  noun: 'đặt phòng',
-  label: r => r.code,
-  exportName: 'dat-phong',
-  searchKeys: ['code', 'guest', 'room'],
-  searchPlaceholder: 'Tìm theo mã, tên khách hoặc số phòng',
-
-  // Backend hiện chưa có API đặt phòng.
-  rows: [],
-
-  stats: rows => {
-    const count = s => rows.filter(r => r.status === s).length;
-    return [
-      { label: 'Tổng đặt phòng', value: rows.length, note: 'Đồng bộ từ máy chủ' },
-      { label: 'Đang lưu trú', value: count('checkedin'), note: 'Khách đang ở' },
-      { label: 'Chờ xác nhận', value: count('pending'), note: 'Cần xử lý' },
-      { label: 'Đã hủy', value: count('cancelled'), note: 'Đơn đã hủy' },
-    ];
-  },
-
-  tabs: [
-    { id: 'all', label: 'Tất cả', match: () => true },
-    { id: 'pending', label: 'Chờ xác nhận', match: r => r.status === 'pending' },
-    { id: 'confirmed', label: 'Đã xác nhận', match: r => r.status === 'confirmed' },
-    { id: 'checkedin', label: 'Đang lưu trú', match: r => r.status === 'checkedin' },
-    { id: 'cancelled', label: 'Đã hủy', match: r => r.status === 'cancelled' },
-  ],
-
-  filters: [
-    {
-      id: 'source',
-      all: 'Tất cả nguồn',
-      options: BOOKING_SOURCES,
-      get: r => r.source,
-    },
-    {
-      id: 'status',
-      all: 'Tất cả trạng thái',
-      options: optionsOf(BOOKING_STATUS),
-      get: r => r.status,
-    },
-  ],
-
-  columns: [
-    { key: 'code', label: 'Mã đặt phòng', strong: true },
-    { key: 'guest', label: 'Khách' },
-    { key: 'room', label: 'Phòng' },
-    {
-      key: 'checkIn',
-      label: 'Nhận phòng',
-      render: r => fmtDate(r.checkIn),
-      text: r => fmtDate(r.checkIn),
-    },
-    {
-      key: 'checkOut',
-      label: 'Trả phòng',
-      render: r => fmtDate(r.checkOut),
-      text: r => fmtDate(r.checkOut),
-    },
-    { key: 'source', label: 'Nguồn' },
-    {
-      key: 'total',
-      label: 'Tổng tiền',
-      render: r => money(r.total),
-      text: r => r.total,
-    },
-    {
-      key: 'status',
-      label: 'Trạng thái',
-      render: r => (
-        <StatusTag map={BOOKING_STATUS} value={r.status} />
-      ),
-      text: r => BOOKING_STATUS[r.status]?.label ?? '',
-    },
-  ],
-
-  // Chưa có API tạo, sửa hoặc cập nhật trạng thái đặt phòng.
-  fields: [],
-};
-
-const STATUS_MAP = {
-  PENDING: 'pending',
-  CONFIRMED: 'confirmed',
-  CHECKED_IN: 'checkedin',
-  CHECKED_OUT: 'checkedout',
-  CANCELLED: 'cancelled',
-};
+const TABS = [
+  { id: 'ALL', label: 'Tất cả' },
+  { id: 'PENDING', label: 'Chờ xác nhận' },
+  { id: 'CONFIRMED', label: 'Đã xác nhận' },
+  { id: 'CHECKED_IN', label: 'Đang lưu trú' },
+  { id: 'CHECKED_OUT', label: 'Đã trả phòng' },
+  { id: 'CANCELLED', label: 'Đã hủy' },
+];
 
 export default function BookingsPage() {
   const [rows, setRows] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [tab, setTab] = useState('ALL');
+  const [search, setSearch] = useState('');
+  const [banner, setBanner] = useState({ type: '', text: '' });
+  const [busyId, setBusyId] = useState(null);
+  const [detail, setDetail] = useState(null);
 
-  useEffect(() => {
-    let active = true;
-    receptionApi
-      .searchReservations()
-      .then((res) => {
-        if (!active || !Array.isArray(res?.data)) return;
-        setRows(
-          res.data.map((r) => ({
-            id: r.reservation_id,
-            code: r.reservation_code || `#${r.reservation_id}`,
-            guest: r.guest_name || r.guest?.full_name || `Khách #${r.guest_id ?? '--'}`,
-            room: r.room_number || r.rooms?.map((rm) => rm.room_number).join(', ') || '--',
-            checkIn: r.check_in_date,
-            checkOut: r.check_out_date,
-            source: r.source || 'Trực tiếp',
-            total: Number(r.total_amount ?? 0),
-            status: STATUS_MAP[String(r.status || '').toUpperCase()] || 'confirmed',
-          }))
-        );
-      })
-      .catch(() => {
-        if (active) setRows([]);
+  const loadBookings = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await receptionApi.searchReservations();
+      const list = Array.isArray(res?.data) ? res.data : [];
+      setRows(list);
+      setBanner({ type: '', text: '' });
+    } catch (err) {
+      setRows([]);
+      setBanner({
+        type: 'warn',
+        text: err?.message || 'Không thể tải danh sách đặt phòng từ máy chủ.',
       });
-    return () => {
-      active = false;
-    };
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const config = useMemo(() => ({ ...bookingsConfig, rows }), [rows]);
-  return <CrudPage config={config} />;
-}
+  useEffect(() => {
+    const id = setTimeout(() => {
+      loadBookings();
+    }, 0);
+    return () => clearTimeout(id);
+  }, [loadBookings]);
 
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return rows.filter((r) => {
+      const st = String(r.status || '').toUpperCase();
+      if (tab !== 'ALL' && st !== tab) return false;
+      if (!q) return true;
+      const roomNums = (r.rooms || []).map((rm) => rm.room_number).join(' ').toLowerCase();
+      return (
+        String(r.reservation_id).includes(q) ||
+        roomNums.includes(q) ||
+        String(r.note || '').toLowerCase().includes(q) ||
+        String(r.discount_code || '').toLowerCase().includes(q)
+      );
+    });
+  }, [rows, tab, search]);
+
+  const countByStatus = (st) =>
+    rows.filter((r) => String(r.status || '').toUpperCase() === st).length;
+
+  const handleViewDetail = async (id) => {
+    try {
+      const res = await reservationApi.getById(id);
+      setDetail(res?.data || null);
+    } catch (err) {
+      setBanner({ type: 'error', text: err?.message || 'Không thể tải chi tiết đơn.' });
+    }
+  };
+
+  const handleCheckIn = async (id) => {
+    setBusyId(id);
+    try {
+      await reservationApi.checkIn(id);
+      setBanner({ type: 'info', text: `Đã check-in đơn #${id} thành công.` });
+      await loadBookings();
+    } catch (err) {
+      setBanner({ type: 'error', text: err?.message || 'Không thể check-in đơn này.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const handleCancel = async (id) => {
+    setBusyId(id);
+    try {
+      await reservationApi.cancel(id);
+      setBanner({ type: 'info', text: `Đã hủy đơn #${id}.` });
+      await loadBookings();
+    } catch (err) {
+      setBanner({ type: 'error', text: err?.message || 'Không thể hủy đơn này.' });
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  return (
+    <div className="crud-page">
+      <PageHead
+        title="Đặt phòng"
+        subtitle="Theo dõi, xem chi tiết, nhận phòng (check-in) và hủy đơn đặt phòng."
+      >
+        <button type="button" className="btn-secondary" onClick={loadBookings} disabled={loading}>
+          {loading ? 'Đang tải...' : 'Làm mới'}
+        </button>
+      </PageHead>
+
+      {banner.text && (
+        <div
+          className={`report-banner ${
+            banner.type === 'error'
+              ? 'report-banner--error'
+              : banner.type === 'warn'
+              ? 'report-banner--warn'
+              : ''
+          }`}
+          style={{ marginBottom: 14 }}
+        >
+          {banner.text}
+        </div>
+      )}
+
+      <div className="crud-stats">
+        <Stat label="Tổng đặt phòng" value={rows.length} note="Từ máy chủ" />
+        <Stat label="Chờ / Đã xác nhận" value={countByStatus('PENDING') + countByStatus('CONFIRMED')} note="Sẵn sàng nhận phòng" />
+        <Stat label="Đang lưu trú" value={countByStatus('CHECKED_IN')} note="Đã check-in" />
+        <Stat label="Đã hủy" value={countByStatus('CANCELLED')} note="Đơn đã hủy" />
+      </div>
+
+      <div className="crud-toolbar">
+        <div className="crud-tabs" role="tablist">
+          {TABS.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              className={`crud-tab ${tab === t.id ? 'active' : ''}`}
+              onClick={() => setTab(t.id)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <input
+          type="search"
+          className="crud-search"
+          placeholder="Tìm theo mã đơn, số phòng, ghi chú..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
+
+      <div className="dashboard-panel">
+        <div className="table-scroll">
+          <table className="activity-table">
+            <thead>
+              <tr>
+                <th scope="col">Mã đơn</th>
+                <th scope="col">Phòng</th>
+                <th scope="col">Nhận phòng</th>
+                <th scope="col">Trả phòng</th>
+                <th scope="col">Tổng tiền</th>
+                <th scope="col">Trạng thái</th>
+                <th scope="col">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="cell-muted">
+                    {loading ? 'Đang tải danh sách đặt phòng...' : 'Không có đơn đặt phòng phù hợp.'}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((r) => {
+                  const firstRoom = r.rooms?.[0];
+                  const roomText = (r.rooms || []).map((rm) => rm.room_number).join(', ') || '--';
+                  const st = String(r.status || '').toUpperCase();
+                  const canOperate = st === 'PENDING' || st === 'CONFIRMED';
+                  return (
+                    <tr key={r.reservation_id}>
+                      <td><strong>#{r.reservation_id}</strong></td>
+                      <td>{roomText}</td>
+                      <td>{fmtDate(firstRoom?.check_in_date)}</td>
+                      <td>{fmtDate(firstRoom?.check_out_date)}</td>
+                      <td>{money(Number(r.total_price ?? 0))}</td>
+                      <td><StatusTag map={BOOKING_STATUS} value={st} /></td>
+                      <td>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => handleViewDetail(r.reservation_id)}
+                          >
+                            Chi tiết
+                          </button>
+                          {canOperate && (
+                            <>
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                disabled={busyId === r.reservation_id}
+                                onClick={() => handleCheckIn(r.reservation_id)}
+                              >
+                                Check-in
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-secondary"
+                                disabled={busyId === r.reservation_id}
+                                onClick={() => handleCancel(r.reservation_id)}
+                              >
+                                Hủy
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {detail && (
+        <div className="crud-modal-backdrop" role="dialog" aria-modal="true">
+          <div className="crud-modal" style={{ maxWidth: 520 }}>
+            <header className="panel-header" style={{ marginBottom: 12 }}>
+              <h2 className="panel-title">Chi tiết đặt phòng #{detail.reservation_id}</h2>
+              <button type="button" className="btn-secondary" onClick={() => setDetail(null)}>
+                Đóng
+              </button>
+            </header>
+            <div style={{ display: 'grid', gap: 8, fontSize: 13.5 }}>
+              <div><strong>Trạng thái:</strong> {BOOKING_STATUS[detail.status]?.label || detail.status}</div>
+              <div><strong>Mã lưu trú / Folio:</strong> {detail.stay_id ? `#${detail.stay_id}` : '--'} / {detail.folio_id ? `#${detail.folio_id}` : '--'}</div>
+              <div><strong>Tạm tính / Giảm giá / Tổng:</strong> {money(Number(detail.subtotal ?? 0))} / {money(Number(detail.discount_amount ?? 0))} / <strong>{money(Number(detail.total_price ?? 0))}</strong></div>
+              <div><strong>Mã giảm giá:</strong> {detail.discount_code || 'Không áp dụng'}</div>
+              <div><strong>Ghi chú:</strong> {detail.note || 'Không có'}</div>
+              <div>
+                <strong>Danh sách phòng:</strong>
+                <ul style={{ margin: '6px 0 0 18px' }}>
+                  {(detail.rooms || []).map((rm) => (
+                    <li key={rm.reservation_room_id || rm.room_id}>
+                      Phòng {rm.room_number} ({fmtDate(rm.check_in_date)} → {fmtDate(rm.check_out_date)})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

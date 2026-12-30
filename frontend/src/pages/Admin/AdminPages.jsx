@@ -7,6 +7,7 @@ import RoomTypesPage from './views/RoomTypesPage.jsx';
 import AmenitiesPage from './views/AmenitiesPage.jsx';
 import BookingsPage from './views/BookingsPage.jsx';
 import HousekeepingPage from './views/HousekeepingPage.jsx';
+import ReviewsPage from './views/ReviewsPage.jsx';
 import ReportsPage from './views/ReportsPage.jsx';
 
 /* id trùng với menuItems trong AdminLayout.jsx (chỉ hiển thị các mục Mức A) */
@@ -17,6 +18,7 @@ export const ADMIN_PAGES = {
   amenities: AmenitiesPage,
   bookings: BookingsPage,
   housekeeping: HousekeepingPage,
+  reviews: ReviewsPage,
   reports: ReportsPage,
 };
 
