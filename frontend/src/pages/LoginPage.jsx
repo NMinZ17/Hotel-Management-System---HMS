@@ -123,7 +123,7 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #0f1115 0%, #1c2029 100%)',
+        background: 'linear-gradient(135deg, #f9f4e8 0%, #e9dcc3 100%)',
         padding: 20,
       }}
     >
@@ -136,7 +136,7 @@ export default function LoginPage() {
           border: '1px solid var(--hotel-border)',
           borderRadius: 8,
           padding: '36px 32px',
-          boxShadow: '0 20px 50px rgba(0,0,0,0.4)',
+          boxShadow: '0 16px 40px rgba(92, 67, 44, 0.14)',
           borderTop: '4px solid var(--hotel-gold)',
         }}
       >
