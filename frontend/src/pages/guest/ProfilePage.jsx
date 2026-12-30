@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '../../lib/api';
 import MyReservationsPage from './MyReservationsPage';
+import { useAuth } from '../../context/AuthContext';
 
 export default function ProfilePage() {
-  const [activeTab, setActiveTab] = useState('info'); // 'info' | 'reservations'
+  const [activeTab, setActiveTab] = useState('info');
+  const { loginSuccess } = useAuth();
   const [form, setForm] = useState({
     full_name: '',
     email: '',
@@ -44,17 +46,24 @@ export default function ProfilePage() {
 
   const handleSave = async (e) => {
     e.preventDefault();
-    setSaving(true);
     setMessage({ type: '', text: '' });
+
+    const fullName = form.full_name.trim();
+    const phone = form.phone.trim();
+    if (!fullName) {
+      setMessage({ type: 'error', text: 'Vui lòng nhập họ và tên.' });
+      return;
+    }
+    if (phone && (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone))) {
+      setMessage({ type: 'error', text: 'Số điện thoại không hợp lệ.' });
+      return;
+    }
+    
+    setSaving(true);
     try {
-      // TODO: Thay bằng authApi.updateMe(form) khi backend có endpoint PUT/PATCH /api/auth/me
-      const saved = JSON.parse(localStorage.getItem('user') || '{}');
-      const updated = { ...saved, full_name: form.full_name, phone: form.phone };
-      localStorage.setItem('user', JSON.stringify(updated));
-      setMessage({
-        type: 'success',
-        text: 'Đã lưu tạm thông tin cá nhân trên trình duyệt. (Hãy gửi backend User API để đồng bộ DB nhé!)',
-      });
+      const res = await authApi.updateMe({ full_name: fullName, phone });
+      loginSuccess(res.data, localStorage.getItem('token'));
+      setMessage({ type: 'success', text: 'Đã cập nhật thông tin cá nhân.' });
     } catch (err) {
       setMessage({ type: 'error', text: err.message || 'Cập nhật thất bại.' });
     } finally {
