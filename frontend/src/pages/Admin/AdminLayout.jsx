@@ -18,11 +18,8 @@ const menuItems = [
   { id: 'room-types', label: 'Loại phòng', icon: 'layers' },
   { id: 'amenities', label: 'Tiện nghi', icon: 'star' },
   { id: 'bookings', label: 'Đặt phòng', icon: 'calendar' },
-  { id: 'guests', label: 'Khách hàng', icon: 'users' },
   { id: 'housekeeping', label: 'Buồng phòng', icon: 'brush' },
-  { id: 'staff', label: 'Nhân viên', icon: 'user' },
   { id: 'reports', label: 'Báo cáo', icon: 'chart' },
-  { id: 'settings', label: 'Cài đặt', icon: 'settings' },
 ];
 
 const iconPaths = {
