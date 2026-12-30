@@ -1,15 +1,23 @@
-"""Password hashing (scrypt) and signed access tokens (HS256), stdlib only."""
+"""Password hashing (scrypt), signed access tokens (HS256), token revocation and rate limiting."""
 
 import base64
 import hashlib
 import hmac
 import json
 import secrets
+import threading
 import time
+from collections import defaultdict, deque
 
 _SCRYPT_N = 2**14
 _SCRYPT_R = 8
 _SCRYPT_P = 1
+
+_REVOKED_LOCK = threading.Lock()
+_REVOKED_JTIS: dict[str, int] = {}
+
+_RATE_LOCK = threading.Lock()
+_LOGIN_HITS: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _b64e(data: bytes) -> str:
@@ -47,18 +55,38 @@ def verify_password(password: str, stored: str | None) -> bool:
     return hmac.compare_digest(actual, expected)
 
 
+def is_secret_usable(secret: str, is_production: bool = False) -> bool:
+    """Reject empty secrets everywhere, and weak/placeholder secrets in production."""
+    if not secret:
+        return False
+    if is_production:
+        if len(secret) < 32 or secret.upper().startswith("CHANGE_ME"):
+            return False
+    return True
+
+
 def create_token(user_id: int, secret: str, ttl_seconds: int, now: float | None = None) -> str:
     issued = int(now if now is not None else time.time())
+    jti = secrets.token_hex(12)
     header = _b64e(json.dumps({"alg": "HS256", "typ": "JWT"}).encode())
     payload = _b64e(
-        json.dumps({"sub": str(user_id), "iat": issued, "exp": issued + ttl_seconds}).encode()
+        json.dumps(
+            {
+                "sub": str(user_id),
+                "jti": jti,
+                "iat": issued,
+                "exp": issued + ttl_seconds,
+            }
+        ).encode()
     )
     signature = hmac.new(secret.encode(), f"{header}.{payload}".encode(), hashlib.sha256).digest()
     return f"{header}.{payload}.{_b64e(signature)}"
 
 
-def decode_token(token: str, secret: str, now: float | None = None) -> int | None:
-    """Return the user id for a valid, unexpired token, else None."""
+def decode_token_claims(
+    token: str, secret: str, now: float | None = None
+) -> tuple[int, str | None, int] | None:
+    """Return `(user_id, jti, exp)` for a valid, unexpired token, else None."""
     try:
         header, payload, signature = token.split(".")
         expected = hmac.new(
@@ -69,8 +97,69 @@ def decode_token(token: str, secret: str, now: float | None = None) -> int | Non
         if json.loads(_b64d(header)).get("alg") != "HS256":
             return None
         claims = json.loads(_b64d(payload))
-        if int(claims["exp"]) <= (now if now is not None else time.time()):
+        exp = int(claims["exp"])
+        if exp <= (now if now is not None else time.time()):
             return None
-        return int(claims["sub"])
+        jti = claims.get("jti")
+        return int(claims["sub"]), (str(jti) if jti is not None else None), exp
     except (ValueError, KeyError, TypeError):
         return None
+
+
+def decode_token(token: str, secret: str, now: float | None = None) -> int | None:
+    """Return the user id for a valid, unexpired token, else None."""
+    decoded = decode_token_claims(token, secret, now=now)
+    return decoded[0] if decoded is not None else None
+
+
+def revoke_token(jti: str | None, exp: int, now: float | None = None) -> None:
+    """Record a revoked token ID until its natural expiration."""
+    if not jti:
+        return
+    ts = int(now if now is not None else time.time())
+    with _REVOKED_LOCK:
+        expired = [k for k, v in _REVOKED_JTIS.items() if v <= ts]
+        for k in expired:
+            del _REVOKED_JTIS[k]
+        if exp > ts:
+            _REVOKED_JTIS[jti] = exp
+
+
+def is_token_revoked(jti: str | None, now: float | None = None) -> bool:
+    if not jti:
+        return False
+    ts = int(now if now is not None else time.time())
+    with _REVOKED_LOCK:
+        exp = _REVOKED_JTIS.get(jti)
+        if exp is None:
+            return False
+        if exp <= ts:
+            del _REVOKED_JTIS[jti]
+            return False
+        return True
+
+
+def clear_revoked_tokens() -> None:
+    with _REVOKED_LOCK:
+        _REVOKED_JTIS.clear()
+
+
+def allow_login_attempt(client_key: str, limit_per_min: int, now: float | None = None) -> bool:
+    """Sliding-window rate limiter for authentication attempts (0 disables)."""
+    if limit_per_min <= 0:
+        return True
+    ts = now if now is not None else time.time()
+    cutoff = ts - 60.0
+    with _RATE_LOCK:
+        bucket = _LOGIN_HITS[client_key]
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= limit_per_min:
+            return False
+        bucket.append(ts)
+        return True
+
+
+def clear_rate_limits() -> None:
+    with _RATE_LOCK:
+        _LOGIN_HITS.clear()

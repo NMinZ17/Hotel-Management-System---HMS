@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, current_user, require_staff
+from app.deps import CurrentUser, current_user, require_billing_staff, require_reception_or_admin
 from app.schemas import FolioOut, InvoiceOut, PaymentRequest, PaymentResultOut, StayOut
 from app.services import billing, stays
 
@@ -16,7 +16,7 @@ router = APIRouter(prefix="/api", tags=["stays-billing"])
 def check_in_reservation(
     reservation_id: int,
     request: Request,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_reception_or_admin),
 ):
     with get_tx(request) as connection:
         return stays.check_in(connection, reservation_id, user)
@@ -44,7 +44,7 @@ def stay_detail(
 def check_out_stay(
     stay_id: int,
     request: Request,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_reception_or_admin),
 ):
     with get_tx(request) as connection:
         return stays.check_out(connection, stay_id, user)
@@ -72,7 +72,7 @@ def folio_detail(
 def issue_folio_invoice(
     folio_id: int,
     request: Request,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_billing_staff),
 ):
     with get_tx(request) as connection:
         return billing.issue_invoice(connection, folio_id, user)
@@ -101,7 +101,7 @@ def pay_invoice(
     invoice_id: int,
     body: PaymentRequest,
     request: Request,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_billing_staff),
 ):
     with get_tx(request) as connection:
         return billing.record_payment(connection, invoice_id, user, body)

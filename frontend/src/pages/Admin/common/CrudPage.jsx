@@ -12,15 +12,20 @@ export default function CrudPage({ config }) {
   const rows = config.rows ?? [];
 
   const [modal, setModal] = useState(null);
+  const [actionError, setActionError] = useState('');
 
-  const save = values => {
+  const save = async (values) => {
     if (!config.onSave || !modal) return;
-
-    config.onSave(values, modal);
-    setModal(null);
+    setActionError('');
+    try {
+      await config.onSave(values, modal);
+      setModal(null);
+    } catch (err) {
+      setActionError(err?.message || 'Không thể lưu thay đổi.');
+    }
   };
 
-  const remove = row => {
+  const remove = async (row) => {
     if (!config.onDelete) return;
 
     const label = config.label
@@ -28,14 +33,23 @@ export default function CrudPage({ config }) {
       : row.id;
 
     if (window.confirm(`Xóa ${config.noun} "${label}"?`)) {
-      config.onDelete(row);
+      setActionError('');
+      try {
+        await config.onDelete(row);
+      } catch (err) {
+        setActionError(err?.message || 'Không thể xóa mục đã chọn.');
+      }
     }
   };
 
-  const patch = (row, changes) => {
+  const patch = async (row, changes) => {
     if (!config.onPatch) return;
-
-    config.onPatch(row, changes);
+    setActionError('');
+    try {
+      await config.onPatch(row, changes);
+    } catch (err) {
+      setActionError(err?.message || 'Không thể cập nhật dữ liệu.');
+    }
   };
 
   const stats = config.stats
@@ -71,6 +85,23 @@ export default function CrudPage({ config }) {
           </button>
         )}
       </PageHead>
+
+      {actionError && (
+        <div
+          role="alert"
+          style={{
+            padding: '10px 14px',
+            marginBottom: 14,
+            borderRadius: 8,
+            background: '#fef2f2',
+            border: '1px solid #fecaca',
+            color: '#b91c1c',
+            fontSize: 13.5,
+          }}
+        >
+          {actionError}
+        </div>
+      )}
 
       <section
         className="dashboard-statistics"
