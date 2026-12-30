@@ -115,3 +115,42 @@ body { background: color-mix(in srgb, var(--hotel-surface) 92%, var(--hotel-text
 
 .g-overlay { position: fixed; inset: 0; z-index: 1000; display: flex; padding: 20px; overflow-y: auto; background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
 .g-overlay .g-ticket { width: 100%; margin: auto; flex-shrink: 0; }
+
+/* PHẦN DỊCH VỤ TRANG CHỦ  */
+.services-home-section {margin-top: 56px; margin-bottom: 48px;}
+
+.services-home-grid {display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px;}
+
+.service-home-card {transition: transform 0.25s ease, box-shadow 0.25s ease;}
+
+.service-home-card:hover { transform: translateY(-4px); box-shadow: var(--hotel-shadow-lg);}
+
+.service-home-img-wrap {position: relative; overflow: hidden; background-color: var(--hotel-surface-alt);}
+
+.service-home-badge {position: absolute;
+  top: 12px;
+  right: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(17, 19, 24, 0.78);
+  color: var(--hotel-gold);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.service-home-card .g-body h3 {color: var(--hotel-gold); margin: 0;}
+
+.service-home-footer {padding-top: 12px; margin-top: 6px;border-top: 1px solid var(--hotel-border);}
+
+@media (max-width: 960px) {
+  .services-home-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .services-home-grid {
+    grid-template-columns: 1fr;
+  }
+}
