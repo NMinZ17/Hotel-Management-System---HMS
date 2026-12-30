@@ -35,3 +35,18 @@ RuntimeError: The starlette.testclient module requires the httpx2 package to be 
 [5] VM1 Cloud Environment Check:
 - Docker lab VM1/VM2/VM3 hiện chưa khởi động trong phiên này; chưa có SSH tới Cloud VM1 thật.
 - Trạng thái kiểm tra routing/proxy/restart/RBAC trực tiếp trên Cloud VM1: PENDING (cần chạy bash infra/nginx/verify-vm1.sh trên VM1).
+
+=== W06 RE-RUN T01-T08 LIVE HTTP & SQL VERIFICATION ===
+Date: 2026-12-30
+Target: http://127.0.0.1:8000 + PostgreSQL hms_dev
+Tokens OK: ADMIN (admin@hms.example), RECEPTION (letan@hms.example), HOUSEKEEPING (hk@hms.example), MAINTENANCE (tech@hms.example), GUEST1 (khach1@hms.example), GUEST2 (khach2_w6@hms.example)
+
+T01: [201, 409] (Reservation #11 CONFIRMED, second thread 409 NO_ROOM_AVAILABLE)
+T02: 201 Created (Reservation #12 CONFIRMED for adjacent dates 2027-07-12..2027-07-14)
+T03: 422, 422, 422 (INVALID_DATES for same-day, reversed, and past check-in)
+T04: T04a 409 NO_ROOM_AVAILABLE, T04b 404 GUEST_NOT_FOUND, availability after = 1 room
+T05: cancel1=200, cancel2=200, rebook=201
+T06: create=201, assign=200, claim=200, comp1=200, comp2=200 (no duplicate folio_item)
+T07: other_staff=403, guest_staff=403, guest_report=403, unauth=401
+T08: inv1=200 (#1), inv2=200 (#1), pay1=200 (replay=False), pay2=200 (replay=True), pay3=409 INVOICE_ALREADY_PAID
+SQL VERIFY: overlap_rooms=0, dup_service_folio_items=0, invoice_payment_mismatch=0
