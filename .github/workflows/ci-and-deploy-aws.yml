@@ -1,0 +1,137 @@
+name: CI & Deploy HMS to AWS 3-VM (HTTPS)
+
+on:
+  push:
+    branches: [merge, main]
+    tags: ["v*"]
+  pull_request:
+    branches: [merge, main]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Thao tác triển khai (deploy hoặc rollback)"
+        required: true
+        default: "deploy"
+        type: choice
+        options:
+          - deploy
+          - rollback
+      target_ref:
+        description: "Git branch/tag/commit để deploy (hoặc SHA prefix để rollback; để trống = mặc định)"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: hms-aws-deploy
+  cancel-in-progress: false
+
+jobs:
+  ci:
+    name: CI — Backend & Frontend Verification
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies & run non-DB tests
+        working-directory: backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt httpx
+          python -m compileall -q app
+          PYTHONPATH=. python -m unittest discover -s tests -p "test_*.py" -v
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Build Frontend production bundle
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          npm run build
+          test -f dist/index.html
+
+  deploy_aws:
+    name: CD — Deploy / Rollback on AWS EC2 (VM2 API + VM1 Web HTTPS)
+    needs: ci
+    runs-on: ubuntu-latest
+    if: >
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Check required AWS deployment secrets
+        id: check_secrets
+        env:
+          VM1_HOST: ${{ secrets.AWS_VM1_HOST }}
+          VM2_HOST: ${{ secrets.AWS_VM2_HOST }}
+          SSH_KEY: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+          HMS_DOMAIN: ${{ secrets.HMS_PUBLIC_DOMAIN }}
+        run: |
+          if [ -z "${VM1_HOST}" ] || [ -z "${VM2_HOST}" ] || [ -z "${SSH_KEY}" ] || [ -z "${HMS_DOMAIN}" ]; then
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "::warning::Missing one of secrets (AWS_VM1_HOST, AWS_VM2_HOST, AWS_SSH_PRIVATE_KEY, HMS_PUBLIC_DOMAIN). Skipping live AWS deploy."
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Prepare SSH key
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          SSH_KEY: ${{ secrets.AWS_SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          printf '%s\n' "${SSH_KEY}" > ~/.ssh/hms_aws.pem
+          chmod 600 ~/.ssh/hms_aws.pem
+
+      - name: Deploy or Rollback VM2 Backend (hms-vm2-api)
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VM2_HOST: ${{ secrets.AWS_VM2_HOST }}
+          SSH_USER: ${{ secrets.AWS_SSH_USER || 'ubuntu' }}
+          ACTION: ${{ github.event.inputs.action || 'deploy' }}
+          TARGET_REF: ${{ github.event.inputs.target_ref || github.sha }}
+          RELEASE_VER: ${{ github.ref_type == 'tag' && github.ref_name || '1.0.0' }}
+        run: |
+          if [ "${ACTION}" = "rollback" ]; then
+            ssh -i ~/.ssh/hms_aws.pem -o StrictHostKeyChecking=no "${SSH_USER}@${VM2_HOST}" \
+              "sudo bash /opt/hms/scripts/rollback-vm2.sh '${{ github.event.inputs.target_ref }}'"
+          else
+            ssh -i ~/.ssh/hms_aws.pem -o StrictHostKeyChecking=no "${SSH_USER}@${VM2_HOST}" \
+              "sudo bash /opt/hms/scripts/deploy-vm2.sh '${TARGET_REF}' '${RELEASE_VER}'"
+          fi
+
+      - name: Deploy or Rollback VM1 Frontend (hms-vm1-web)
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          VM1_HOST: ${{ secrets.AWS_VM1_HOST }}
+          SSH_USER: ${{ secrets.AWS_SSH_USER || 'ubuntu' }}
+          ACTION: ${{ github.event.inputs.action || 'deploy' }}
+          TARGET_REF: ${{ github.event.inputs.target_ref || github.sha }}
+        run: |
+          if [ "${ACTION}" = "rollback" ]; then
+            ssh -i ~/.ssh/hms_aws.pem -o StrictHostKeyChecking=no "${SSH_USER}@${VM1_HOST}" \
+              "sudo bash /opt/hms/scripts/rollback-vm1.sh '${{ github.event.inputs.target_ref }}'"
+          else
+            ssh -i ~/.ssh/hms_aws.pem -o StrictHostKeyChecking=no "${SSH_USER}@${VM1_HOST}" \
+              "sudo bash /opt/hms/scripts/deploy-vm1.sh '${TARGET_REF}'"
+          fi
+
+      - name: Verify live HTTPS URL, API GET and Security Headers
+        if: steps.check_secrets.outputs.ready == 'true'
+        env:
+          HMS_DOMAIN: ${{ secrets.HMS_PUBLIC_DOMAIN }}
+        run: |
+          bash infra/aws/verify-public-https.sh "https://${HMS_DOMAIN}"

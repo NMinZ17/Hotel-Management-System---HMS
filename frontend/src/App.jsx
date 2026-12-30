@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, NavLink, useNavigate, useSearchParams, Outlet } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { authApi } from './lib/api';
 import RoomsPage from './pages/guest/RoomsPage';
 import BookingPage from './pages/guest/BookingPage';
 import MyReservationsPage from './pages/guest/MyReservationsPage';
@@ -86,6 +87,7 @@ const Layout = () => {
   }, []);
 
   const handleLogout = () => {
+    authApi.logout().catch(() => {});
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     setMenuOpen(false);

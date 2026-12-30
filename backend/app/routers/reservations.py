@@ -4,7 +4,7 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, current_user, require_guest, require_staff
+from app.deps import CurrentUser, current_user, require_guest, require_reception_or_admin
 from app.schemas import (
     AvailabilityItem,
     CancelOrderRequest,
@@ -44,7 +44,7 @@ def list_all_reservations(
     guest_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
-    user: CurrentUser = Depends(require_staff),
+    user: CurrentUser = Depends(require_reception_or_admin),
 ):
     with get_db(request) as connection:
         return booking.list_reservations(

@@ -411,9 +411,29 @@ class MaintenanceTicketOut(BaseModel):
 
 
 class ReviewCreateRequest(BaseModel):
-    stay_id: int = Field(gt=0, le=9223372036854775807)
+    stay_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
     rating: int = Field(ge=1, le=5)
     comment: str | None = Field(default=None, max_length=1000)
+
+
+class ReviewUpdateRequest(BaseModel):
+    rating: int | None = Field(default=None, ge=1, le=5)
+    comment: str | None = Field(default=None, max_length=1000)
+
+    @model_validator(mode="after")
+    def _has_changes(self) -> "ReviewUpdateRequest":
+        if self.rating is None and self.comment is None:
+            raise ValueError("Cần cung cấp ít nhất `rating` hoặc `comment` để cập nhật.")
+        return self
+
+
+class EligibleReviewStayOut(BaseModel):
+    stay_id: int
+    reservation_id: int
+    actual_check_in: datetime
+    actual_check_out: datetime | None
+    room_numbers: list[str]
+    already_reviewed: bool
 
 
 class ReviewOut(BaseModel):
@@ -424,3 +444,158 @@ class ReviewOut(BaseModel):
     rating: int
     comment: str | None
     created_at: datetime | None
+
+
+class DeleteOut(BaseModel):
+    deleted: bool = True
+    soft_deleted: bool = False
+    id: int
+
+
+# ---- Admin & Staff CRUD management schemas ------------------------------
+
+RoomTypeName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+RoomNumber = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=15)
+]
+AmenityName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+ServiceName = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+]
+JobTitle = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=80)
+]
+
+ServiceCategory = Literal["FOOD", "BEVERAGE", "LAUNDRY", "SPA", "TRANSPORT", "OTHER"]
+StaffRoleCode = Literal["ADMIN", "RECEPTION", "HOUSEKEEPING", "MAINTENANCE", "ACCOUNTANT"]
+HousekeepingStatus = Literal["CLEAN", "DIRTY", "INSPECTED", "OUT_OF_SERVICE"]
+MaintenanceStatus = Literal["OK", "MINOR_ISSUE", "OUT_OF_ORDER"]
+
+
+class RoomTypeAdminOut(BaseModel):
+    room_type_id: int
+    name: str
+    max_guests: int
+    base_price: Decimal
+    is_active: bool
+    room_count: int = 0
+    active_room_count: int = 0
+
+
+class RoomTypeCreateRequest(BaseModel):
+    name: RoomTypeName
+    max_guests: int = Field(ge=1, le=20)
+    base_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    is_active: bool = True
+
+
+class RoomTypeUpdateRequest(BaseModel):
+    name: RoomTypeName | None = None
+    max_guests: int | None = Field(default=None, ge=1, le=20)
+    base_price: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    is_active: bool | None = None
+
+
+class RoomCreateRequest(BaseModel):
+    room_number: RoomNumber
+    room_type_id: int = Field(gt=0, le=9223372036854775807)
+    floor: int = Field(ge=0, le=200)
+    housekeeping_status: HousekeepingStatus = "CLEAN"
+    maintenance_status: MaintenanceStatus = "OK"
+    is_active: bool = True
+    amenity_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class RoomUpdateRequest(BaseModel):
+    room_number: RoomNumber | None = None
+    room_type_id: int | None = Field(default=None, gt=0, le=9223372036854775807)
+    floor: int | None = Field(default=None, ge=0, le=200)
+    housekeeping_status: HousekeepingStatus | None = None
+    maintenance_status: MaintenanceStatus | None = None
+    is_active: bool | None = None
+    amenity_ids: list[int] | None = Field(default=None, max_length=50)
+
+
+class RoomAmenitiesUpdateRequest(BaseModel):
+    amenity_ids: list[int] = Field(default_factory=list, max_length=50)
+
+
+class AmenityOut(BaseModel):
+    amenity_id: int
+    name: str
+    room_count: int = 0
+
+
+class AmenityCreateRequest(BaseModel):
+    name: AmenityName
+
+
+class AmenityUpdateRequest(BaseModel):
+    name: AmenityName
+
+
+class ServiceCreateRequest(BaseModel):
+    name: ServiceName
+    category: ServiceCategory
+    unit_price: Decimal = Field(ge=0, max_digits=14, decimal_places=2)
+    is_active: bool = True
+
+
+class ServiceUpdateRequest(BaseModel):
+    name: ServiceName | None = None
+    category: ServiceCategory | None = None
+    unit_price: Decimal | None = Field(default=None, ge=0, max_digits=14, decimal_places=2)
+    is_active: bool | None = None
+
+
+class GuestOut(BaseModel):
+    guest_id: int
+    user_id: int | None
+    full_name: str
+    phone: str
+    email: str | None
+    reservation_count: int = 0
+    stay_count: int = 0
+    in_house: bool = False
+
+
+class GuestCreateRequest(BaseModel):
+    full_name: FullName
+    phone: Phone
+    email: Email | None = None
+
+
+class GuestUpdateRequest(BaseModel):
+    full_name: FullName | None = None
+    phone: Phone | None = None
+    email: Email | None = None
+
+
+class EmployeeOut(BaseModel):
+    employee_id: int
+    user_id: int
+    email: str
+    full_name: str
+    job_title: str
+    roles: list[str]
+    is_active: bool
+
+
+class EmployeeCreateRequest(BaseModel):
+    email: Email
+    password: str = Field(min_length=8, max_length=128)
+    full_name: FullName
+    job_title: JobTitle
+    role_code: StaffRoleCode = "RECEPTION"
+
+
+class EmployeeUpdateRequest(BaseModel):
+    full_name: FullName | None = None
+    job_title: JobTitle | None = None
+    role_code: StaffRoleCode | None = None
+    is_active: bool | None = None
+    password: str | None = Field(default=None, min_length=8, max_length=128)

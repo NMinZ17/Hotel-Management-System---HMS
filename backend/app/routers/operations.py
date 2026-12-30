@@ -7,6 +7,8 @@ from app.deps import CurrentUser, current_user, require_guest, require_staff
 from app.schemas import (
     AssignEmployeeRequest,
     CancelOrderRequest,
+    DeleteOut,
+    EligibleReviewStayOut,
     HousekeepingTaskCreateRequest,
     HousekeepingTaskOut,
     MaintenanceTicketCreateRequest,
@@ -14,6 +16,7 @@ from app.schemas import (
     MaintenanceTicketResolveRequest,
     ReviewCreateRequest,
     ReviewOut,
+    ReviewUpdateRequest,
     Room,
     RoomHousekeepingStatusRequest,
     ServiceCatalogOut,
@@ -391,11 +394,24 @@ def get_reviews(
         return operations.list_reviews(connection, stay_id=stay_id, limit=limit, offset=offset)
 
 
+@router.get(
+    "/reviews/eligible-stays",
+    response_model=list[EligibleReviewStayOut],
+    summary="Danh sách lượt lưu trú đã check-out của khách hiện tại (để chọn khi gửi đánh giá)",
+)
+def get_eligible_review_stays(
+    request: Request,
+    user: CurrentUser = Depends(require_guest),
+):
+    with get_db(request) as connection:
+        return operations.list_eligible_review_stays(connection, user)
+
+
 @router.post(
     "/reviews",
     response_model=ReviewOut,
     status_code=201,
-    summary="Khách gửi đánh giá 1–5 sao sau khi đã check-out",
+    summary="Khách gửi đánh giá 1–5 sao sau khi đã check-out (tự chọn lượt ở gần nhất nếu bỏ trống stay_id)",
 )
 def create_review(
     body: ReviewCreateRequest,
@@ -404,3 +420,32 @@ def create_review(
 ):
     with get_tx(request) as connection:
         return operations.create_review(connection, user, body)
+
+
+@router.patch(
+    "/reviews/{review_id}",
+    response_model=ReviewOut,
+    summary="Khách chỉnh sửa đánh giá của chính mình",
+)
+def update_review(
+    review_id: int,
+    body: ReviewUpdateRequest,
+    request: Request,
+    user: CurrentUser = Depends(require_guest),
+):
+    with get_tx(request) as connection:
+        return operations.update_review(connection, review_id, user, body)
+
+
+@router.delete(
+    "/reviews/{review_id}",
+    response_model=DeleteOut,
+    summary="Xóa đánh giá (chủ đánh giá hoặc ADMIN)",
+)
+def delete_review(
+    review_id: int,
+    request: Request,
+    user: CurrentUser = Depends(current_user),
+):
+    with get_tx(request) as connection:
+        return operations.delete_review(connection, review_id, user)

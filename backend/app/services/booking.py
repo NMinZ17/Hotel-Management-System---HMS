@@ -19,6 +19,11 @@ HOTEL_TZ = timezone(timedelta(hours=7))  # Asia/Ho_Chi_Minh, no DST
 MONEY_Q = Decimal("0.01")
 
 _ID_TABLES = {
+    ("room_type", "room_type_id"),
+    ("room", "room_id"),
+    ("amenity", "amenity_id"),
+    ("service", "service_id"),
+    ("employee", "employee_id"),
     ("app_user", "user_id"),
     ("guest", "guest_id"),
     ("reservation", "reservation_id"),

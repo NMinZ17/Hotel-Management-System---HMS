@@ -1,197 +1,159 @@
-
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
-import { money } from '../common/utils.js';
-import apiClient, { extractApiErrorMessage } from '../../../lib/api.js';
+import { count, money, optionsOf } from '../common/utils.js';
+import { roomTypeApi } from '../../../lib/api.js';
 
 const TYPE_STATUS = {
-  unknown: { label: 'Chưa xác định', tone: 'neutral' },
+  active: { label: 'Đang mở bán', tone: 'success' },
+  inactive: { label: 'Tạm ngưng', tone: 'neutral' },
 };
 
-const roomTypesConfig = {
-  title: 'Loại phòng',
-  subtitle: 'Thông tin loại phòng được lấy từ dữ liệu phòng trong hệ thống.',
-  addLabel: 'Thêm loại phòng',
-  noun: 'loại phòng',
-  label: r => r.name,
-  exportName: 'loai-phong',
-  searchKeys: ['name'],
-  searchPlaceholder: 'Tìm theo tên loại phòng',
-
-  stats: rows => {
-    const prices = rows
-      .map(r => Number(r.price))
-      .filter(Number.isFinite);
-
-    return [
-      {
-        label: 'Số loại phòng',
-        value: rows.length,
-        note: 'Lấy từ dữ liệu phòng',
-      },
-      {
-        label: 'Giá thấp nhất',
-        value: prices.length ? money(Math.min(...prices)) : '--',
-        note: 'Mỗi đêm',
-      },
-      {
-        label: 'Giá cao nhất',
-        value: prices.length ? money(Math.max(...prices)) : '--',
-        note: 'Mỗi đêm',
-      },
-      {
-        label: 'Tổng số phòng',
-        value: rows.reduce((sum, r) => sum + r.rooms, 0),
-        note: 'Thuộc mọi loại phòng',
-      },
-    ];
-  },
-
-  tabs: [
-    { id: 'all', label: 'Tất cả', match: () => true },
-  ],
-
-  filters: [
-    {
-      id: 'capacity',
-      all: 'Mọi sức chứa',
-      options: [1, 2, 3, 4, 5, 6].map(n => ({
-        value: String(n),
-        label: `${n} khách`,
-      })),
-      get: r => String(r.capacity ?? ''),
-    },
-  ],
-
-  columns: [
-    { key: 'name', label: 'Loại phòng', strong: true },
-    {
-      key: 'capacity',
-      label: 'Sức chứa',
-      render: r => r.capacity != null ? `${r.capacity} khách` : '—',
-      text: r => r.capacity ?? '',
-    },
-    {
-      key: 'area',
-      label: 'Diện tích',
-      render: () => '—',
-      text: () => '',
-    },
-    {
-      key: 'price',
-      label: 'Giá / đêm',
-      render: r => r.price != null ? money(r.price) : '—',
-      text: r => r.price ?? '',
-    },
-    { key: 'rooms', label: 'Số phòng' },
-    {
-      key: 'status',
-      label: 'Trạng thái',
-      render: r => (
-        <StatusTag map={TYPE_STATUS} value={r.status} />
-      ),
-      text: r => TYPE_STATUS[r.status]?.label ?? '',
-    },
-  ],
-
-  // Chưa có API thêm/sửa loại phòng.
-  fields: [],
-};
+const mapRoomType = (rt) => ({
+  id: rt.room_type_id,
+  name: rt.name ?? '',
+  max_guests: Number(rt.max_guests ?? 1),
+  base_price: Number(rt.base_price ?? 0),
+  room_count: Number(rt.room_count ?? 0),
+  active_room_count: Number(rt.active_room_count ?? 0),
+  status: rt.is_active ? 'active' : 'inactive',
+});
 
 export default function RoomTypesPage() {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadRoomTypes = async () => {
+  const loadRoomTypes = useCallback(async () => {
     try {
       setLoading(true);
       setError('');
-
-      const response = await apiClient.get('/api/rooms');
-
-      if (!Array.isArray(response.data)) {
-        throw new Error('Dữ liệu phòng từ API không hợp lệ.');
-      }
-
-      const rooms = response.data;
-
-      // Gom các phòng theo room_type_id.
-      const roomTypes = new Map();
-
-      rooms.forEach(room => {
-        const type = room.room_type;
-
-        if (!type || type.room_type_id == null) return;
-
-        const id = type.room_type_id;
-
-        if (!roomTypes.has(id)) {
-          roomTypes.set(id, {
-            id,
-            name: type.name ?? '',
-            capacity: type.max_guests ?? null,
-            area: null,
-            price: type.base_price ?? null,
-            rooms: 0,
-            status: 'unknown',
-          });
-        }
-
-        roomTypes.get(id).rooms += 1;
-      });
-
-      setRows(Array.from(roomTypes.values()));
+      const res = await roomTypeApi.list({ include_inactive: true, limit: 200 });
+      setRows(Array.isArray(res.data) ? res.data.map(mapRoomType) : []);
     } catch (err) {
-      console.error('Lỗi tải danh sách loại phòng:', err);
-
-      setError(
-        extractApiErrorMessage(err.response?.data) ||
-        err.message ||
-        'Không thể tải danh sách loại phòng từ API.'
-      );
+      setError(err?.message || 'Không thể tải danh sách loại phòng từ API.');
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadRoomTypes();
-  }, []);
+  }, [loadRoomTypes]);
 
-  if (loading) {
-    return (
-      <div className="admin-dashboard">
-        <p>Đang tải danh sách loại phòng...</p>
-      </div>
-    );
-  }
+  const handleSave = async (values, modal) => {
+    const payload = {
+      name: String(values.name || '').trim(),
+      max_guests: Number(values.max_guests),
+      base_price: Number(values.base_price),
+      is_active: values.status !== 'inactive',
+    };
+    if (!payload.name) throw new Error('Vui lòng nhập tên loại phòng.');
+    if (modal.mode === 'edit') {
+      await roomTypeApi.update(modal.row.id, payload);
+    } else {
+      await roomTypeApi.create(payload);
+    }
+    await loadRoomTypes();
+  };
 
+  const handleDelete = async (row) => {
+    await roomTypeApi.remove(row.id);
+    await loadRoomTypes();
+  };
+
+  const config = useMemo(
+    () => ({
+      title: 'Loại phòng',
+      subtitle: 'Quản lý hạng phòng, sức chứa tối đa và giá niêm yết mỗi đêm.',
+      addLabel: 'Thêm loại phòng',
+      noun: 'loại phòng',
+      label: (r) => r.name,
+      exportName: 'loai-phong',
+      searchKeys: ['name'],
+      searchPlaceholder: 'Tìm theo tên loại phòng...',
+      rows,
+      stats: (list) => {
+        const prices = list.map((r) => r.base_price).filter(Number.isFinite);
+        return [
+          { label: 'Tổng loại phòng', value: list.length, note: `${count(list, (r) => r.status === 'active')} đang mở bán` },
+          { label: 'Giá thấp nhất', value: prices.length ? money(Math.min(...prices)) : '--', note: 'Mỗi đêm' },
+          { label: 'Giá cao nhất', value: prices.length ? money(Math.max(...prices)) : '--', note: 'Mỗi đêm' },
+          {
+            label: 'Tổng phòng gắn loại',
+            value: list.reduce((sum, r) => sum + r.active_room_count, 0),
+            note: 'Phòng đang hoạt động',
+          },
+        ];
+      },
+      tabs: [
+        { id: 'all', label: 'Tất cả', match: () => true },
+        { id: 'active', label: 'Đang mở bán', match: (r) => r.status === 'active' },
+        { id: 'inactive', label: 'Tạm ngưng', match: (r) => r.status === 'inactive' },
+      ],
+      filters: [
+        {
+          id: 'status',
+          all: 'Mọi trạng thái',
+          options: optionsOf(TYPE_STATUS),
+          get: (r) => r.status,
+        },
+      ],
+      columns: [
+        { key: 'name', label: 'Loại phòng', strong: true },
+        {
+          key: 'max_guests',
+          label: 'Sức chứa',
+          render: (r) => `${r.max_guests} khách`,
+          text: (r) => String(r.max_guests),
+        },
+        {
+          key: 'base_price',
+          label: 'Giá / đêm',
+          render: (r) => money(r.base_price),
+          text: (r) => String(r.base_price),
+        },
+        {
+          key: 'active_room_count',
+          label: 'Số phòng hoạt động',
+          render: (r) => `${r.active_room_count} / ${r.room_count}`,
+          text: (r) => String(r.active_room_count),
+        },
+        {
+          key: 'status',
+          label: 'Trạng thái',
+          render: (r) => <StatusTag map={TYPE_STATUS} value={r.status} />,
+          text: (r) => TYPE_STATUS[r.status]?.label ?? '',
+        },
+      ],
+      fields: [
+        { name: 'name', label: 'Tên loại phòng', required: true, placeholder: 'VD: Executive Suite' },
+        { name: 'max_guests', label: 'Sức chứa tối đa', type: 'number', min: 1, default: 2, required: true },
+        { name: 'base_price', label: 'Giá niêm yết / đêm (VNĐ)', type: 'number', min: 0, default: 1000000, required: true },
+        {
+          name: 'status',
+          label: 'Trạng thái',
+          type: 'select',
+          options: optionsOf(TYPE_STATUS),
+          default: 'active',
+        },
+      ],
+      onSave: handleSave,
+      onDelete: handleDelete,
+    }),
+    [rows]
+  );
+
+  if (loading) return <div className="admin-dashboard"><p>Đang tải danh sách loại phòng...</p></div>;
   if (error) {
     return (
       <div className="admin-dashboard">
         <h2>Loại phòng</h2>
         <p role="alert">{error}</p>
-        <button
-          type="button"
-          onClick={loadRoomTypes}
-        >
-          Thử tải lại
-        </button>
+        <button type="button" className="btn-secondary" onClick={loadRoomTypes}>Thử tải lại</button>
       </div>
     );
   }
 
-  return (
-    <CrudPage
-      config={{
-        ...roomTypesConfig,
-        rows,
-      }}
-    />
-  );
+  return <CrudPage config={config} />;
 }
-
-
-// HMS-W3-THU: synced admin room types view

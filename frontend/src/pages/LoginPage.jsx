@@ -78,7 +78,7 @@ export default function LoginPage() {
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (formData.password.length < 6) return 'Mật khẩu cần tối thiểu 6 ký tự.';
+      if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';
       }
@@ -132,6 +132,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
+    authApi.logout().catch(() => {});
     logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
@@ -357,38 +358,40 @@ export default function LoginPage() {
             </>
           )}
         </div>
-        <div
-          style={{
-            marginTop: 20,
-            paddingTop: 16,
-            borderTop: '1px solid var(--hotel-input-border)',
-          }}
-        >
-          <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
-            Đăng nhập nhanh tài khoản mẫu (xem giao diện theo vai trò):
+        {import.meta.env.DEV && (
+          <div
+            style={{
+              marginTop: 20,
+              paddingTop: 16,
+              borderTop: '1px solid var(--hotel-input-border)',
+            }}
+          >
+            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
+              Đăng nhập nhanh tài khoản mẫu (chỉ hiển thị trong môi trường DEV):
+            </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              {DEMO_ACCOUNTS.map((acc) => (
+                <button
+                  key={acc.user.email}
+                  type="button"
+                  onClick={() => handleDemoLogin(acc)}
+                  style={{
+                    padding: '6px 10px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    borderRadius: 4,
+                    border: '1px solid var(--hotel-gold)',
+                    backgroundColor: 'transparent',
+                    color: 'var(--hotel-gold)',
+                    cursor: 'pointer',
+                  }}
+                >
+                  {acc.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.user.email}
-                type="button"
-                onClick={() => handleDemoLogin(acc)}
-                style={{
-                  padding: '6px 10px',
-                  fontSize: 12,
-                  fontWeight: 600,
-                  borderRadius: 4,
-                  border: '1px solid var(--hotel-gold)',
-                  backgroundColor: 'transparent',
-                  color: 'var(--hotel-gold)',
-                  cursor: 'pointer',
-                }}
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
+        )}
       </div>
     </div>
   );
