@@ -76,9 +76,9 @@ Phone = Annotated[
     str,
     StringConstraints(
         strip_whitespace=True,
-        min_length=8,
-        max_length=30,
-        pattern=r"^\+?[0-9][0-9 .()-]*[0-9]$",
+        min_length=10,
+        max_length=20,
+        pattern=r"^(?:0|\+84)(?:[ .()-]*[0-9]){9}$",
     ),
 ]
 

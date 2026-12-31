@@ -67,8 +67,14 @@ CREATE TABLE guest (
     guest_id BIGINT PRIMARY KEY,
     user_id BIGINT REFERENCES app_user(user_id),
     full_name VARCHAR(120),
-    phone VARCHAR(30),
-    email VARCHAR(254)
+    phone VARCHAR(20),
+    email VARCHAR(254),
+    CONSTRAINT ck_guest_phone_vietnam CHECK (
+        phone IS NULL OR (
+            phone ~ '^(0|\+84)([0-9 .()-]*[0-9]){9}$'
+            AND length(phone) BETWEEN 10 AND 20
+        )
+    )
 );
 
 CREATE TABLE employee (

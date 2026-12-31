@@ -127,7 +127,7 @@ Lưu trữ thông tin định danh và liên hệ của khách đặt phòng ho�
 | `guest_id` | `BIGINT` | Có | `IDENTITY` | `PK` — Mã định danh hồ sơ khách hàng. |
 | `user_id` | `BIGINT` | Không | `NULL` | `UNIQUE, FK -> app_user(user_id) ON DELETE SET NULL` — Tài khoản liên kết (nếu khách đăng ký online; `NULL` đối với khách đặt trực tiếp tại quầy). |
 | `full_name` | `VARCHAR(120)` | Có | — | Họ và tên đầy đủ của khách hàng. |
-| `phone` | `VARCHAR(30)` | Có | — | Số điện thoại liên hệ của khách. |
+| `phone` | `VARCHAR(20)` | Có | — | Số Việt Nam dạng `0` + 9 chữ số hoặc `+84` + 9 chữ số; cho phép dấu cách, `.`, `-`, `(`, `)` để phân nhóm. Tối đa 20 ký tự. |
 | `email` | `VARCHAR(254)` | Không | `NULL` | Địa chỉ email nhận xác nhận đặt phòng và hóa đơn điện tử. |
 
 ---
