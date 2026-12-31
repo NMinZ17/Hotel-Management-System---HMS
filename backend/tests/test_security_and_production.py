@@ -6,6 +6,7 @@ Run from backend/:
 
 import os
 import unittest
+from datetime import date, timedelta
 from pathlib import Path
 from uuid import uuid4
 
@@ -130,10 +131,40 @@ class ProductionHardeningWithoutDbTests(unittest.TestCase):
             self.assertEqual(third.status_code, 429)
             self.assertEqual(third.json()["detail"]["code"], "RATE_LIMITED")
 
+    def test_weak_passwords_are_rejected_with_422_before_database(self) -> None:
+        app = create_app(Settings(database_url=UNAVAILABLE, auth_secret=STRONG_SECRET))
+        with TestClient(app) as client:
+            for weak_pw in (
+                "12345678",
+                "00000000",
+                "aaaaaaaa",
+                "password",
+                "admin123",
+                "        ",
+            ):
+                r = client.post(
+                    "/api/auth/register",
+                    json={
+                        "email": "weaktest@example.com",
+                        "password": weak_pw,
+                        "full_name": "Weak Test",
+                        "phone": "0901234567",
+                    },
+                )
+                self.assertEqual(r.status_code, 422, f"Weak password {weak_pw!r} should be 422, got {r.status_code}")
+
 
 SEED_RBAC = """
 INSERT INTO hotel (hotel_id, name, address, phone, timezone)
 VALUES (1, 'HMS Test Hotel', '1 Demo St', '0240000000', 'Asia/Ho_Chi_Minh');
+INSERT INTO room_type (room_type_id, name, max_guests, base_price, is_active) VALUES
+(1, 'Standard', 2, 800000.00, TRUE),
+(2, 'HiddenLegacy', 2, 500000.00, FALSE);
+INSERT INTO room (room_id, room_type_id, room_number, floor, housekeeping_status, maintenance_status, is_active) VALUES
+(101, 1, '101', 1, 'CLEAN', 'OK', TRUE);
+INSERT INTO service (service_id, name, category, unit_price, is_active) VALUES
+(1, 'ActiveSpa', 'SPA', 200000.00, TRUE),
+(2, 'RetiredSvc', 'OTHER', 100000.00, FALSE);
 INSERT INTO role (role_id, code, name) VALUES
 (1, 'ADMIN', 'Admin'),
 (2, 'RECEPTION', 'Reception'),
@@ -155,6 +186,8 @@ INSERT INTO employee (employee_id, user_id, full_name, job_title, is_active) VAL
 (3, 3, 'HK User', 'Housekeeper', TRUE),
 (4, 4, 'Tech User', 'Technician', TRUE),
 (5, 5, 'Acc User', 'Accountant', TRUE);
+INSERT INTO guest (guest_id, user_id, full_name, phone, email) VALUES
+(10, NULL, 'Walkin Companion', '0900000010', NULL);
 """
 
 
@@ -244,6 +277,121 @@ class PostgreSqlLogoutAndBflaTests(unittest.TestCase):
         self.assertEqual(self.client.get("/api/reservations", headers=rec_hdr).status_code, 200)
         self.assertEqual(self.client.get("/api/guests", headers=rec_hdr).status_code, 200)
         self.assertEqual(self.client.get("/api/employees", headers=rec_hdr).status_code, 200)
+
+    def test_include_inactive_is_restricted_to_admin_only(self) -> None:
+        admin_hdr = self._login("admin@hms.example")
+        rec_hdr = self._login("letan@hms.example")
+
+        for path in ("/api/room-types", "/api/services"):
+            # Anonymous default returns only active rows
+            pub = self.client.get(path)
+            self.assertEqual(pub.status_code, 200)
+            self.assertEqual(len(pub.json()), 1)
+
+            # Anonymous and non-admin requesting include_inactive=true -> 403
+            self.assertEqual(
+                self.client.get(path, params={"include_inactive": "true"}).status_code, 403
+            )
+            self.assertEqual(
+                self.client.get(path, params={"include_inactive": "true"}, headers=rec_hdr).status_code,
+                403,
+            )
+
+            # Admin requesting include_inactive=true -> 200 with both active & inactive rows
+            adm = self.client.get(path, params={"include_inactive": "true"}, headers=admin_hdr)
+            self.assertEqual(adm.status_code, 200)
+            self.assertEqual(len(adm.json()), 2)
+
+    def test_companion_guest_idor_blocks_registered_user_but_allows_walkin(self) -> None:
+        # Register two independent real guest accounts in PostgreSQL
+        r1 = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "guest_a@example.com",
+                "password": "GuestPass123",
+                "full_name": "Guest A",
+                "phone": "0901111111",
+            },
+        )
+        r2 = self.client.post(
+            "/api/auth/register",
+            json={
+                "email": "guest_b@example.com",
+                "password": "GuestPass123",
+                "full_name": "Guest B",
+                "phone": "0902222222",
+            },
+        )
+        self.assertEqual(r1.status_code, 201, r1.text)
+        self.assertEqual(r2.status_code, 201, r2.text)
+        guest_b_id = r2.json()["guest_id"]
+
+        login_a = self.client.post(
+            "/api/auth/login", json={"email": "guest_a@example.com", "password": "GuestPass123"}
+        )
+        hdr_a = {"Authorization": f"Bearer {login_a.json()['access_token']}"}
+        ci = (date.today() + timedelta(days=2)).isoformat()
+        co = (date.today() + timedelta(days=3)).isoformat()
+
+        # Attempting to link registered stranger Guest B MUST be rejected (404) & write 0 reservations
+        idor_attempt = self.client.post(
+            "/api/reservations",
+            headers=hdr_a,
+            json={
+                "room_type_id": 1,
+                "check_in": ci,
+                "check_out": co,
+                "adults": 2,
+                "companion_guest_ids": [guest_b_id],
+            },
+        )
+        self.assertEqual(idor_attempt.status_code, 404, idor_attempt.text)
+        with psycopg.connect(self.db_url) as conn:
+            self.assertEqual(conn.execute("SELECT COUNT(*) FROM reservation").fetchone()[0], 0)
+
+        # Linking an unlinked walk-in companion profile (guest_id=10, user_id IS NULL) succeeds
+        valid_book = self.client.post(
+            "/api/reservations",
+            headers=hdr_a,
+            json={
+                "room_type_id": 1,
+                "check_in": ci,
+                "check_out": co,
+                "adults": 2,
+                "companion_guest_ids": [10],
+            },
+        )
+        self.assertEqual(valid_book.status_code, 201, valid_book.text)
+
+    def test_employee_password_policy_and_admin_report_security_log(self) -> None:
+        admin_hdr = self._login("admin@hms.example")
+
+        # Letter-only password rejected for employee creation
+        weak_emp = self.client.post(
+            "/api/employees",
+            headers=admin_hdr,
+            json={
+                "email": "newstaff@hms.example",
+                "password": "onlyletters",
+                "full_name": "Weak Staff",
+                "job_title": "Receptionist",
+                "role_code": "RECEPTION",
+            },
+        )
+        self.assertEqual(weak_emp.status_code, 422)
+
+        # Admin report access emits real security log entry
+        with self.assertLogs("hms.security", level="INFO") as logs:
+            r = self.client.get(
+                "/api/v1/reports/r01-occupancy",
+                params={"from_date": "2026-01-01", "to_date": "2026-01-07"},
+                headers=admin_hdr,
+            )
+            self.assertEqual(r.status_code, 200, r.text)
+        self.assertTrue(
+            any("ADMIN_REPORT_READ report=R01" in msg for msg in logs.output),
+            f"Expected ADMIN_REPORT_READ in logs: {logs.output}",
+        )
 
 
 if __name__ == "__main__":

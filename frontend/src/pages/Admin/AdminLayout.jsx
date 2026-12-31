@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
+  guestApi,
   housekeepingApi,
   receptionApi,
   reportApi,
@@ -366,6 +367,16 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
   const cancelledCount = reservations.filter((r) => r.status === 'CANCELLED').length;
   const checkedOutCount = reservations.filter((r) => r.status === 'CHECKED_OUT').length;
 
+  const ACTIVITY_STATUS_MAP = {
+    CHECKED_OUT: { label: 'Đã trả phòng', cls: 'tag-neutral' },
+    CHECKED_IN: { label: 'Đang lưu trú', cls: 'tag-success' },
+    CONFIRMED: { label: 'Đã xác nhận', cls: 'tag-info' },
+    PENDING: { label: 'Chờ xác nhận', cls: 'tag-warning' },
+    CANCELLED: { label: 'Đã hủy', cls: 'tag-danger' },
+    DONE: { label: 'Hoàn thành', cls: 'tag-success' },
+    IN_PROGRESS: { label: 'Đang thực hiện', cls: 'tag-info' },
+  };
+
   const recentRows =
     reservations.length > 0
       ? reservations.slice(0, 5).map((r) => ({
@@ -513,7 +524,7 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
           tone="amber"
           label="Đang lưu trú"
           value={reservations.length > 0 ? checkedInCount : '--'}
-          note={reservations.length > 0 ? `${confirmedCount} đơn đã xác nhận` : 'Chưa có dữ liệu công suất'}
+          note={reservations.length > 0 ? `${confirmedCount} đơn đã xác nhận` : 'Chưa có dữ liệu lấp đầy'}
           linkLabel="Xem đặt phòng"
           onLink={go('bookings')}
           spark={[8, 10, 12, 11, 15, 14, 17]}
@@ -627,15 +638,23 @@ export function AdminDashboard({ onNavigate, onExport, onViewAllActivities }) {
                     </td>
                   </tr>
                 ) : (
-                  recentRows.map((row) => (
-                    <tr key={row.id}>
-                      <td>{row.time}</td>
-                      <td>{row.action}</td>
-                      <td>{row.actor}</td>
-                      <td>{row.room}</td>
-                      <td>{row.status}</td>
-                    </tr>
-                  ))
+                  recentRows.map((row) => {
+                    const st = ACTIVITY_STATUS_MAP[row.status] || {
+                      label: row.status,
+                      cls: 'tag-neutral',
+                    };
+                    return (
+                      <tr key={row.id}>
+                        <td>{row.time}</td>
+                        <td>{row.action}</td>
+                        <td>{row.actor}</td>
+                        <td>{row.room}</td>
+                        <td>
+                          <span className={`activity-status-badge ${st.cls}`}>{st.label}</span>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>
@@ -656,18 +675,122 @@ export default function AdminLayout({
   const [expanded, setExpanded] = useState(false);
   const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [searchText, setSearchText] = useState('');
+  const [searchSource, setSearchSource] = useState({ rooms: [], reservations: [], guests: [], hkTasks: [] });
   const navRef = useRef(null);
   const userMenuRef = useRef(null);
+  const notifRef = useRef(null);
+  const searchRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+      if (searchRef.current && !searchRef.current.contains(e.target)) {
+        setSearchOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      roomApi.getAll(),
+      receptionApi.searchReservations(),
+      guestApi.list(),
+      housekeepingApi.list(),
+    ]).then(([roomRes, resvRes, guestRes, hkRes]) => {
+      if (!active) return;
+      setSearchSource({
+        rooms: roomRes.status === 'fulfilled' && Array.isArray(roomRes.value?.data) ? roomRes.value.data : [],
+        reservations: resvRes.status === 'fulfilled' && Array.isArray(resvRes.value?.data) ? resvRes.value.data : [],
+        guests: guestRes.status === 'fulfilled' && Array.isArray(guestRes.value?.data) ? guestRes.value.data : [],
+        hkTasks: hkRes.status === 'fulfilled' && Array.isArray(hkRes.value?.data) ? hkRes.value.data : [],
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const trimmedQuery = searchText.trim().toLowerCase();
+  const searchResults = trimmedQuery
+    ? [
+        ...searchSource.rooms
+          .filter(
+            (r) =>
+              String(r.room_number || '').toLowerCase().includes(trimmedQuery) ||
+              String(r.room_type_name || '').toLowerCase().includes(trimmedQuery),
+          )
+          .slice(0, 4)
+          .map((r) => ({
+            key: `room-${r.room_id || r.room_number}`,
+            title: `Phòng ${r.room_number}`,
+            sub: r.room_type_name || 'Phòng lưu trú',
+            type: 'Phòng',
+            target: 'rooms',
+          })),
+        ...searchSource.reservations
+          .filter(
+            (b) =>
+              String(b.reservation_id || '').toLowerCase().includes(trimmedQuery) ||
+              String(b.guest_name || '').toLowerCase().includes(trimmedQuery) ||
+              String(b.room_number || '').toLowerCase().includes(trimmedQuery),
+          )
+          .slice(0, 4)
+          .map((b) => ({
+            key: `booking-${b.reservation_id}`,
+            title: `Đơn #${b.reservation_id} · ${b.guest_name || 'Khách'}`,
+            sub: `Phòng ${b.room_number || '--'} · ${b.check_in_date || ''}`,
+            type: 'Đặt phòng',
+            target: 'bookings',
+          })),
+        ...searchSource.guests
+          .filter(
+            (g) =>
+              String(g.full_name || '').toLowerCase().includes(trimmedQuery) ||
+              String(g.email || '').toLowerCase().includes(trimmedQuery) ||
+              String(g.phone || '').toLowerCase().includes(trimmedQuery),
+          )
+          .slice(0, 4)
+          .map((g) => ({
+            key: `guest-${g.guest_id || g.user_id || g.email}`,
+            title: g.full_name || g.email || 'Khách hàng',
+            sub: g.phone || g.email || '',
+            type: 'Khách hàng',
+            target: 'guests',
+          })),
+      ].slice(0, 8)
+    : [];
+
+  const notifications = [
+    ...searchSource.reservations
+      .filter((r) => r.status === 'PENDING')
+      .slice(0, 4)
+      .map((r) => ({
+        key: `notif-res-${r.reservation_id}`,
+        title: `Đơn đặt phòng #${r.reservation_id} chờ xác nhận`,
+        sub: `${r.guest_name || 'Khách'} · Phòng ${r.room_number || '--'}`,
+        target: 'bookings',
+      })),
+    ...searchSource.hkTasks
+      .filter((t) => t.status === 'PENDING')
+      .slice(0, 4)
+      .map((t) => ({
+        key: `notif-hk-${t.task_id}`,
+        title: `Yêu cầu buồng phòng #${t.task_id}`,
+        sub: `Phòng ${t.room_number || t.room_id || '--'} đang chờ dọn`,
+        target: 'housekeeping',
+      })),
+  ];
 
   const displayName = user?.full_name || user?.email || 'Tài khoản';
   const roleText = user?.role || (Array.isArray(user?.roles) ? user.roles[0] : '') || 'Chưa đăng nhập';
@@ -704,7 +827,9 @@ export default function AdminLayout({
         aria-label="Thanh điều hướng"
       >
         <div className="admin-brand">
-          <div className="admin-brand-logo">HMS</div>
+          <div className="admin-brand-logo">
+            <img src="/logo_hms.png" alt="HMS" className="admin-logo-img" />
+          </div>
           <span className="admin-brand-subtitle">HOTEL MANAGEMENT</span>
         </div>
 
@@ -714,7 +839,7 @@ export default function AdminLayout({
           onClick={() => setExpanded(!expanded)}
           aria-label={expanded ? 'Thu gọn menu' : 'Mở rộng menu'}
           aria-expanded={expanded}
-          title={!expanded ? 'Mở rộng menu' : 'Thu gọn menu'}
+          title={!expanded ? 'Mở rộng menu' : undefined}
         >
           <span className="admin-nav-icon">
             <Icon name="panel" size={20} />
@@ -789,24 +914,99 @@ export default function AdminLayout({
           </div>
 
           <div className="admin-topbar-right">
-            <label className="admin-search">
-              <Icon name="search" size={16} />
-              <input
-                type="search"
-                placeholder="Tìm phòng, khách, đặt phòng..."
-                aria-label="Tìm kiếm"
-              />
-            </label>
+            <div className="admin-search-wrap" ref={searchRef}>
+              <label className="admin-search">
+                <Icon name="search" size={16} />
+                <input
+                  type="search"
+                  value={searchText}
+                  onChange={(e) => {
+                    setSearchText(e.target.value);
+                    setSearchOpen(true);
+                  }}
+                  onFocus={() => setSearchOpen(true)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && searchResults.length > 0) {
+                      e.preventDefault();
+                      onNavigate?.(searchResults[0].target);
+                      setSearchOpen(false);
+                    }
+                  }}
+                  placeholder="Tìm phòng, khách, đặt phòng..."
+                  aria-label="Tìm kiếm"
+                />
+              </label>
 
-            <button
-              type="button"
-              className="admin-icon-button"
-              aria-label="Thông báo"
-            >
-              <Icon name="bell" size={19} />
-            </button>
+              {searchOpen && trimmedQuery && (
+                <div className="admin-search-dropdown" role="listbox">
+                  {searchResults.length === 0 ? (
+                    <div className="admin-search-empty">
+                      Không tìm thấy kết quả phù hợp cho &ldquo;{searchText.trim()}&rdquo;
+                    </div>
+                  ) : (
+                    searchResults.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className="admin-search-item"
+                        onClick={() => {
+                          onNavigate?.(item.target);
+                          setSearchOpen(false);
+                        }}
+                      >
+                        <div>
+                          <strong>{item.title}</strong>
+                          <span>{item.sub}</span>
+                        </div>
+                        <span className="admin-search-type">{item.type}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
 
-            <span className="admin-hotel-name">HMS</span>
+            <div className="admin-notif-wrap" ref={notifRef}>
+              <button
+                type="button"
+                className="admin-icon-button"
+                aria-label="Thông báo"
+                aria-expanded={notifOpen}
+                onClick={() => setNotifOpen((prev) => !prev)}
+              >
+                <Icon name="bell" size={19} />
+                {notifications.length > 0 && <span className="admin-notify-dot" />}
+              </button>
+
+              {notifOpen && (
+                <div className="admin-notif-dropdown" role="menu">
+                  <div className="admin-notif-head">
+                    <span>Thông báo</span>
+                    <span>{notifications.length}</span>
+                  </div>
+                  {notifications.length === 0 ? (
+                    <div className="admin-search-empty">Chưa có thông báo mới</div>
+                  ) : (
+                    notifications.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        className="admin-notif-item"
+                        onClick={() => {
+                          onNavigate?.(item.target);
+                          setNotifOpen(false);
+                        }}
+                      >
+                        <strong>{item.title}</strong>
+                        <span>{item.sub}</span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <img src="/logo_hms.png" alt="HMS" className="admin-topbar-logo" />
 
             <div className="admin-user-wrap" ref={userMenuRef}>
               <button
@@ -833,6 +1033,17 @@ export default function AdminLayout({
                         <span>{user.email}</span>
                         <span className="admin-user-role-tag">{roleText}</span>
                       </div>
+                      <button
+                        type="button"
+                        className="admin-user-action"
+                        onClick={() => {
+                          setUserMenuOpen(false);
+                          navigate('/');
+                        }}
+                      >
+                        Trang chủ
+                      </button>
+                      <div className="admin-user-divider" />
                       <button
                         type="button"
                         className="admin-user-action danger"

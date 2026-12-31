@@ -1,11 +1,27 @@
+import logging
 from datetime import date
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.db import get_db
-from app.deps import CurrentUser, require_admin
+from app.deps import CurrentUser, client_ip, require_admin
 from app.services import reports
+
+security_logger = logging.getLogger("hms.security")
+
+
+def _log_report_access(
+    request: Request, admin: CurrentUser, report_code: str, from_date: date, to_date: date
+) -> None:
+    security_logger.info(
+        "ADMIN_REPORT_READ report=%s user_id=%s ip=%s from=%s to=%s",
+        report_code,
+        admin.user_id,
+        client_ip(request),
+        from_date.isoformat(),
+        to_date.isoformat(),
+    )
 
 
 def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRouter:
@@ -21,9 +37,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         from_date: date,
         to_date: date,
         room_type_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R01", from_date, to_date)
         with get_db(request) as connection:
             return reports.r01_occupancy(connection, from_date, to_date, room_type_id)
 
@@ -35,9 +52,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         room_type_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
         granularity: Literal["DAY", "WEEK", "MONTH"] = "DAY",
         limit: Annotated[int, Query(ge=1, le=366)] = 366,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R02", from_date, to_date)
         with get_db(request) as connection:
             return reports.r02_revenue(
                 connection,
@@ -57,9 +75,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         from_date: date,
         to_date: date,
         limit: Annotated[int, Query(ge=1, le=200)] = 100,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R03", from_date, to_date)
         with get_db(request) as connection:
             return reports.r03_billing_cashflow(connection, from_date, to_date, limit=limit)
 
@@ -72,9 +91,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         from_date: date,
         to_date: date,
         room_type_id: Annotated[int | None, Query(gt=0, le=9223372036854775807)] = None,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R04", from_date, to_date)
         with get_db(request) as connection:
             return reports.r04_booking_funnel(connection, from_date, to_date, room_type_id)
 
@@ -83,9 +103,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         request: Request,
         from_date: date,
         to_date: date,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R05", from_date, to_date)
         with get_db(request) as connection:
             return reports.r05_services(connection, from_date, to_date)
 
@@ -97,9 +118,10 @@ def _build_reports_router(prefix: str, include_in_schema: bool = True) -> APIRou
         request: Request,
         from_date: date,
         to_date: date,
-        _admin: CurrentUser = Depends(require_admin),
+        admin: CurrentUser = Depends(require_admin),
     ):
         reports.validate_report_period(from_date, to_date)
+        _log_report_access(request, admin, "R06", from_date, to_date)
         with get_db(request) as connection:
             return reports.r06_operations_csat(connection, from_date, to_date)
 

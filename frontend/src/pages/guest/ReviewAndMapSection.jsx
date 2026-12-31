@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { extractApiErrorMessage } from '../../lib/api';
 
 const API_BASE = import.meta.env.VITE_API_URL || '';
 
@@ -137,7 +138,7 @@ export default function ReviewAndMapSection() {
 
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.message || data.error || 'Không thể gửi đánh giá.');
+        throw new Error(extractApiErrorMessage(data) || 'Không thể gửi đánh giá.');
       }
 
       setFormMsg({ type: 'success', text: 'Cảm ơn bạn! Đánh giá đã được ghi nhận.' });

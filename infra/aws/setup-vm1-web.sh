@@ -10,12 +10,12 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/NMinZ17/Hotel-Management-System---HMS.git}"
 REPO_BRANCH="${REPO_BRANCH:-merge}"
 HMS_DOMAIN="${HMS_DOMAIN:?Set HMS_DOMAIN (e.g. hms-nminz.duckdns.org)}"
-CERTBOT_EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL for Let's Encrypt notifications}"
+CERTBOT_EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL for Lets Encrypt notifications}"
 VM2_PRIVATE_IP="${VM2_PRIVATE_IP:?Set VM2_PRIVATE_IP (private IPv4 of hms-vm2-api)}"
 
-echo "[1/6] Ensuring 2GB swap exists (prevents OOM during Vite build on t3.micro)..."
+echo "[1/6] Ensuring 1GB swap exists (prevents OOM during Vite build on t3.micro)..."
 if [ ! -f /swapfile ] && [ "$(swapon --show | wc -l)" -eq 0 ]; then
-  fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048
+  fallocate -l 1G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=1024
   chmod 600 /swapfile
   mkswap /swapfile
   swapon /swapfile

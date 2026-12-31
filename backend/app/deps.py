@@ -124,6 +124,15 @@ def current_user(
     return user
 
 
+def optional_current_user(
+    request: Request,
+    credentials: HTTPAuthorizationCredentials | None = Depends(_bearer),
+) -> CurrentUser | None:
+    if credentials is None:
+        return None
+    return current_user(request, credentials)
+
+
 def require_guest(request: Request, user: CurrentUser = Depends(current_user)) -> CurrentUser:
     if "GUEST" not in user.roles or user.guest_id is None:
         security_logger.warning(

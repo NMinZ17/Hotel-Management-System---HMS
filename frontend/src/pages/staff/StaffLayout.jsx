@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import './StaffLayout.css';
@@ -44,7 +44,19 @@ export default function StaffLayout() {
   const location = useLocation();
   const [expanded, setExpanded] = useState(true);
   const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
   const navRef = useRef(null);
+  const userMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
+        setUserMenuOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
 
   const handleLogout = () => {
     logout();
@@ -85,7 +97,9 @@ export default function StaffLayout() {
         aria-label="Thanh điều hướng nhân viên"
       >
         <div className="staff-brand">
-          <strong>HMS</strong>
+          <div className="staff-brand-logo">
+            <img src="/logo_hms.png" alt="HMS" className="staff-logo-img" />
+          </div>
           <span>HOTEL MANAGEMENT</span>
         </div>
 
@@ -95,7 +109,7 @@ export default function StaffLayout() {
           onClick={() => setExpanded(!expanded)}
           aria-label={expanded ? 'Thu gọn menu' : 'Mở rộng menu'}
           aria-expanded={expanded}
-          title={!expanded ? 'Mở rộng menu' : 'Thu gọn menu'}
+          title={!expanded ? 'Mở rộng menu' : undefined}
         >
           <span className="staff-nav-icon">
             <svg
@@ -154,7 +168,9 @@ export default function StaffLayout() {
 
         <div className="staff-sidebar-footer">
           {!expanded ? (
-            <div className="staff-hotel-short">HMS</div>
+            <div className="staff-hotel-short">
+              <img src="/logo_hms.png" alt="HMS" className="staff-logo-img staff-logo-sm" />
+            </div>
           ) : (
             <div className="staff-hotel-card">
               <span>Staff Portal</span>
@@ -171,21 +187,57 @@ export default function StaffLayout() {
             <span>Quản lý và tra cứu thông tin khách sạn</span>
           </div>
 
-          <div className="staff-account">
-            <div className="staff-avatar">
-              {getStaffInitials(user?.full_name || user?.email)}
-            </div>
-            <div>
-              <strong>
-                {user?.full_name || user?.email || 'Nhân viên'}
-              </strong>
-              <small>{user?.role || 'Staff'}</small>
-            </div>
+          <div className="staff-account-wrap" ref={userMenuRef}>
+            <button
+              type="button"
+              className="staff-account-btn"
+              aria-expanded={userMenuOpen}
+              onClick={() => setUserMenuOpen((prev) => !prev)}
+            >
+              <div className="staff-avatar">
+                {getStaffInitials(user?.full_name || user?.email)}
+              </div>
+              <div className="staff-account-text">
+                <strong>
+                  {user?.full_name || user?.email || 'Nhân viên'}
+                </strong>
+                <small>{user?.role || 'Staff'}</small>
+              </div>
+              <span className="staff-account-caret">▾</span>
+            </button>
 
-            {isAuthenticated && (
-              <button onClick={handleLogout} className="staff-logout">
-                Đăng xuất
-              </button>
+            {userMenuOpen && (
+              <div className="staff-account-dropdown" role="menu">
+                <div className="staff-account-dropdown-head">
+                  <strong>{user?.full_name || 'Nhân viên'}</strong>
+                  <span>{user?.email || ''}</span>
+                </div>
+                <button
+                  type="button"
+                  className="staff-account-action"
+                  onClick={() => {
+                    setUserMenuOpen(false);
+                    navigate('/');
+                  }}
+                >
+                  Trang chủ
+                </button>
+                {isAuthenticated && (
+                  <>
+                    <div className="staff-account-divider" />
+                    <button
+                      type="button"
+                      className="staff-account-action danger"
+                      onClick={() => {
+                        setUserMenuOpen(false);
+                        handleLogout();
+                      }}
+                    >
+                      Đăng xuất
+                    </button>
+                  </>
+                )}
+              </div>
             )}
           </div>
         </header>

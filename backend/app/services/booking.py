@@ -200,13 +200,16 @@ def create_reservation(connection, user: CurrentUser, body) -> dict:
             raise conflict("PRICE_NOT_SET", "Loại phòng chưa có giá, chưa thể đặt.")
 
     # 2. Validate companion guests (if any).
+    #    Only allow linking unlinked companion profiles (user_id IS NULL) to prevent
+    #    IDOR enumeration or unauthorized linking of another registered user's account.
     companion_ids = sorted({gid for gid in body.companion_guest_ids if gid != user.guest_id})
     if companion_ids:
         found_guests = connection.execute(
-            "SELECT guest_id FROM guest WHERE guest_id = ANY(%s)", (companion_ids,)
+            "SELECT guest_id FROM guest WHERE guest_id = ANY(%s) AND user_id IS NULL",
+            (companion_ids,),
         ).fetchall()
         if len(found_guests) != len(companion_ids):
-            raise not_found("GUEST_NOT_FOUND", "Không tìm thấy khách đi cùng.")
+            raise not_found("GUEST_NOT_FOUND", "Không tìm thấy hồ sơ khách đi cùng hợp lệ.")
 
     # 3. Validate discount code (if any) against the earliest check-in date.
     discount_row = None
