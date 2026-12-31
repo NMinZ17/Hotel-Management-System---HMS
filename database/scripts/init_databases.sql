@@ -1,21 +1,40 @@
 -- ============================================================================
 -- SCRIPT: database/scripts/init_databases.sql
 -- Mục đích: Khởi tạo 3 database độc lập (dev, test, bench) và user riêng biệt
--- Cách chạy: psql -U postgres -v ON_ERROR_STOP=1 -f database/scripts/init_databases.sql
+-- Bảo mật: Không lưu mật khẩu cứng trong Git; truyền mật khẩu qua biến psql -v:
+--   psql -U postgres -v ON_ERROR_STOP=1 \
+--        -v dev_pass='<STRONG_DEV_PASS>' \
+--        -v test_pass='<STRONG_TEST_PASS>' \
+--        -v bench_pass='<STRONG_BENCH_PASS>' \
+--        -f database/scripts/init_databases.sql
 -- ============================================================================
 
+SELECT set_config('hms.dev_pass',   :'dev_pass',   false);
+SELECT set_config('hms.test_pass',  :'test_pass',  false);
+SELECT set_config('hms.bench_pass', :'bench_pass', false);
+
 DO $$
+DECLARE
+    v_dev   text := current_setting('hms.dev_pass', true);
+    v_test  text := current_setting('hms.test_pass', true);
+    v_bench text := current_setting('hms.bench_pass', true);
 BEGIN
+    IF COALESCE(length(trim(v_dev)), 0) < 8
+       OR COALESCE(length(trim(v_test)), 0) < 8
+       OR COALESCE(length(trim(v_bench)), 0) < 8 THEN
+        RAISE EXCEPTION 'Cần truyền đủ 3 mật khẩu >= 8 ký tự qua -v dev_pass=... -v test_pass=... -v bench_pass=...';
+    END IF;
+
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hms_dev_user') THEN
-        CREATE USER hms_dev_user WITH PASSWORD 'dev_secret_change_me';
+        EXECUTE format('CREATE USER hms_dev_user WITH PASSWORD %L', v_dev);
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hms_test_user') THEN
-        CREATE USER hms_test_user WITH PASSWORD 'test_secret_change_me';
+        EXECUTE format('CREATE USER hms_test_user WITH PASSWORD %L', v_test);
     END IF;
 
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'hms_bench_user') THEN
-        CREATE USER hms_bench_user WITH PASSWORD 'bench_secret_change_me';
+        EXECUTE format('CREATE USER hms_bench_user WITH PASSWORD %L', v_bench);
     END IF;
 END $$;
 

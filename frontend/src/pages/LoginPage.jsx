@@ -31,15 +31,6 @@ export default function LoginPage() {
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
 
-  const handleDemoLogin = (account) => {
-    const demoToken = `demo-token-${account.user.role.toLowerCase()}`;
-    loginSuccess(account.user, demoToken);
-    setCurrentUser(account.user);
-    setErrorMsg('');
-    setSuccessMsg(`Đã đăng nhập mẫu với vai trò ${account.label}. Đang chuyển hướng...`);
-    setTimeout(() => navigate(account.redirect), 350);
-  };
-
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
@@ -51,6 +42,9 @@ export default function LoginPage() {
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
       if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
+      if (!/[A-Za-z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
+        return 'Mật khẩu phải bao gồm cả chữ cái và chữ số.';
+      }
       const phone = formData.phone.trim();
       if (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone)) {
         return 'Vui lòng nhập số điện thoại hợp lệ.';
@@ -333,40 +327,6 @@ export default function LoginPage() {
             </>
           )}
         </div>
-        {import.meta.env.DEV && (
-          <div
-            style={{
-              marginTop: 20,
-              paddingTop: 16,
-              borderTop: '1px solid var(--hotel-input-border)',
-            }}
-          >
-            <div style={{ fontSize: 12.5, fontWeight: 600, color: 'var(--hotel-gold)', marginBottom: 8 }}>
-              Đăng nhập nhanh tài khoản mẫu (chỉ hiển thị trong môi trường DEV):
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.user.email}
-                  type="button"
-                  onClick={() => handleDemoLogin(acc)}
-                  style={{
-                    padding: '6px 10px',
-                    fontSize: 12,
-                    fontWeight: 600,
-                    borderRadius: 4,
-                    border: '1px solid var(--hotel-gold)',
-                    backgroundColor: 'transparent',
-                    color: 'var(--hotel-gold)',
-                    cursor: 'pointer',
-                  }}
-                >
-                  {acc.label}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
       </div>
     </div>
   );

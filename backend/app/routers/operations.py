@@ -3,7 +3,8 @@ from typing import Annotated
 from fastapi import APIRouter, Body, Depends, Query, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, current_user, require_guest, require_staff
+from app.deps import CurrentUser, current_user, optional_current_user, require_guest, require_staff
+from app.errors import forbidden
 from app.schemas import (
     AssignEmployeeRequest,
     CancelOrderRequest,
@@ -42,7 +43,10 @@ def get_services(
     include_inactive: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    user: CurrentUser | None = Depends(optional_current_user),
 ):
+    if include_inactive and (user is None or not user.is_admin):
+        raise forbidden("Chỉ quản trị viên (ADMIN) mới được xem dịch vụ đã ngừng phục vụ.")
     with get_db(request) as connection:
         return operations.list_services(
             connection,

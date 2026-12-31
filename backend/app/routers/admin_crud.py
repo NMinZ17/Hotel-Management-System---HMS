@@ -5,7 +5,8 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, require_admin, require_reception_or_admin
+from app.deps import CurrentUser, optional_current_user, require_admin, require_reception_or_admin
+from app.errors import forbidden
 from app.schemas import (
     AmenityCreateRequest,
     AmenityOut,
@@ -46,7 +47,10 @@ def get_room_types(
     include_inactive: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 100,
     offset: Annotated[int, Query(ge=0, le=9223372036854775807)] = 0,
+    user: CurrentUser | None = Depends(optional_current_user),
 ):
+    if include_inactive and (user is None or not user.is_admin):
+        raise forbidden("Chỉ quản trị viên (ADMIN) mới được xem loại phòng đã ngừng hoạt động.")
     with get_db(request) as connection:
         return admin_crud.list_room_types(
             connection, include_inactive=include_inactive, limit=limit, offset=offset

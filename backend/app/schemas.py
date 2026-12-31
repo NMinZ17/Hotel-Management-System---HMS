@@ -1,8 +1,43 @@
 from datetime import date, datetime
 from decimal import Decimal
+import re
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, Field, StringConstraints, model_validator
+from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
+
+_COMMON_WEAK_PASSWORDS = frozenset(
+    {
+        "12345678",
+        "123456789",
+        "1234567890",
+        "00000000",
+        "11111111",
+        "password",
+        "password1",
+        "qwerty12",
+        "qwerty123",
+        "admin123",
+        "admin1234",
+        "letmein1",
+        "welcome1",
+    }
+)
+
+
+def _check_not_weak_password(value: str, require_letter_and_digit: bool = False) -> str:
+    if not value.strip():
+        raise ValueError("Mật khẩu không được chỉ chứa khoảng trắng.")
+    if len(set(value)) <= 2:
+        raise ValueError("Mật khẩu quá đơn giản (lặp ký tự).")
+    if value.isdigit():
+        raise ValueError("Mật khẩu không được chỉ gồm chữ số.")
+    if value.lower() in _COMMON_WEAK_PASSWORDS:
+        raise ValueError("Mật khẩu nằm trong danh sách mật khẩu yếu phổ biến.")
+    if require_letter_and_digit and not (
+        re.search(r"[A-Za-z]", value) and re.search(r"[0-9]", value)
+    ):
+        raise ValueError("Mật khẩu nhân viên phải chứa cả chữ cái và chữ số.")
+    return value
 
 
 class RoomType(BaseModel):
@@ -53,6 +88,11 @@ class RegisterRequest(BaseModel):
     password: str = Field(min_length=8, max_length=128)
     full_name: FullName
     phone: Phone
+
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, value: str) -> str:
+        return _check_not_weak_password(value, require_letter_and_digit=False)
 
 
 class LoginRequest(BaseModel):
@@ -592,6 +632,11 @@ class EmployeeCreateRequest(BaseModel):
     job_title: JobTitle
     role_code: StaffRoleCode = "RECEPTION"
 
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, value: str) -> str:
+        return _check_not_weak_password(value, require_letter_and_digit=True)
+
 
 class EmployeeUpdateRequest(BaseModel):
     full_name: FullName | None = None
@@ -599,3 +644,10 @@ class EmployeeUpdateRequest(BaseModel):
     role_code: StaffRoleCode | None = None
     is_active: bool | None = None
     password: str | None = Field(default=None, min_length=8, max_length=128)
+
+    @field_validator("password")
+    @classmethod
+    def _validate_password(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return _check_not_weak_password(value, require_letter_and_digit=True)
