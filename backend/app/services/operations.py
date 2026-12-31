@@ -1048,9 +1048,104 @@ def list_reviews(
     ).fetchall()
 
 
+def list_eligible_review_stays(connection, user: CurrentUser) -> list[dict]:
+    """List CHECKED_OUT stays belonging to the guest so they can pick a stay to review."""
+    rows = connection.execute(
+        """
+        SELECT s.stay_id, s.reservation_id, s.actual_check_in, s.actual_check_out,
+               COALESCE(
+                   (SELECT array_agg(r.room_number ORDER BY r.room_number)
+                    FROM stay_room sr
+                    JOIN room r ON r.room_id = sr.room_id
+                    WHERE sr.stay_id = s.stay_id),
+                   ARRAY[]::varchar[]
+               ) AS room_numbers,
+               EXISTS (
+                   SELECT 1 FROM guest_review gr
+                   WHERE gr.stay_id = s.stay_id AND gr.guest_id = %(guest_id)s
+               ) AS already_reviewed
+        FROM stay s
+        JOIN reservation res ON res.reservation_id = s.reservation_id
+        WHERE s.status = 'CHECKED_OUT'
+          AND (
+              res.booked_by_guest_id = %(guest_id)s
+              OR EXISTS (
+                  SELECT 1 FROM reservation_guest rg
+                  WHERE rg.reservation_id = res.reservation_id AND rg.guest_id = %(guest_id)s
+              )
+          )
+        ORDER BY s.actual_check_out DESC NULLS LAST, s.stay_id DESC
+        """,
+        {"guest_id": user.guest_id},
+    ).fetchall()
+    return [
+        {
+            **row,
+            "room_numbers": list(row["room_numbers"] or []),
+            "already_reviewed": bool(row["already_reviewed"]),
+        }
+        for row in rows
+    ]
+
+
+def _fetch_review_by_id(connection, review_id: int) -> dict | None:
+    return connection.execute(
+        """
+        SELECT gr.review_id, gr.stay_id, gr.guest_id, g.full_name AS guest_name,
+               gr.rating, gr.comment, gr.created_at
+        FROM guest_review gr
+        LEFT JOIN guest g ON g.guest_id = gr.guest_id
+        WHERE gr.review_id = %s
+        """,
+        (review_id,),
+    ).fetchone()
+
+
 def create_review(connection, user: CurrentUser, body) -> dict:
-    """Allow a guest on the reservation to submit one review AFTER check-out."""
+    """Allow a guest on the reservation to submit one review AFTER check-out.
+
+    If `body.stay_id` is omitted, automatically picks the guest's latest
+    CHECKED_OUT stay that has not been reviewed yet.
+    """
     connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
+
+    target_stay_id = body.stay_id
+    if target_stay_id is None:
+        checked_out = connection.execute(
+            """
+            SELECT s.stay_id,
+                   EXISTS (
+                       SELECT 1 FROM guest_review gr
+                       WHERE gr.stay_id = s.stay_id AND gr.guest_id = %(guest_id)s
+                   ) AS already_reviewed
+            FROM stay s
+            JOIN reservation res ON res.reservation_id = s.reservation_id
+            WHERE s.status = 'CHECKED_OUT'
+              AND (
+                  res.booked_by_guest_id = %(guest_id)s
+                  OR EXISTS (
+                      SELECT 1 FROM reservation_guest rg
+                      WHERE rg.reservation_id = res.reservation_id
+                        AND rg.guest_id = %(guest_id)s
+                  )
+              )
+            ORDER BY s.actual_check_out DESC NULLS LAST, s.stay_id DESC
+            """,
+            {"guest_id": user.guest_id},
+        ).fetchall()
+        if not checked_out:
+            raise conflict(
+                "STAY_NOT_CHECKED_OUT",
+                "Chỉ có thể gửi đánh giá sau khi bạn đã hoàn tất lưu trú (check-out).",
+            )
+        unreviewed = next((row for row in checked_out if not row["already_reviewed"]), None)
+        if unreviewed is None:
+            raise conflict(
+                "REVIEW_ALREADY_EXISTS",
+                "Bạn đã gửi đánh giá cho tất cả các lượt lưu trú đã check-out của mình.",
+            )
+        target_stay_id = unreviewed["stay_id"]
+
     stay = connection.execute(
         """
         SELECT s.stay_id, s.status, s.reservation_id, res.booked_by_guest_id,
@@ -1063,7 +1158,7 @@ def create_review(connection, user: CurrentUser, body) -> dict:
         WHERE s.stay_id = %(stay_id)s
         FOR UPDATE OF s
         """,
-        {"stay_id": body.stay_id, "guest_id": user.guest_id},
+        {"stay_id": target_stay_id, "guest_id": user.guest_id},
     ).fetchone()
     if stay is None or (
         stay["booked_by_guest_id"] != user.guest_id and not stay["in_party"]
@@ -1078,7 +1173,7 @@ def create_review(connection, user: CurrentUser, body) -> dict:
 
     dup = connection.execute(
         "SELECT 1 FROM guest_review WHERE stay_id = %s AND guest_id = %s",
-        (body.stay_id, user.guest_id),
+        (target_stay_id, user.guest_id),
     ).fetchone()
     if dup is not None:
         raise conflict("REVIEW_ALREADY_EXISTS", "Bạn đã gửi đánh giá cho lượt lưu trú này.")
@@ -1090,22 +1185,78 @@ def create_review(connection, user: CurrentUser, body) -> dict:
         INSERT INTO guest_review (review_id, stay_id, guest_id, rating, comment, created_at)
         VALUES (%s, %s, %s, %s, %s, now())
         """,
-        (review_id, body.stay_id, user.guest_id, body.rating, cleaned_comment),
+        (review_id, target_stay_id, user.guest_id, body.rating, cleaned_comment),
     )
     audit(
         connection,
         user.user_id,
         stay["reservation_id"],
         "REVIEW_CREATED",
-        {"review_id": review_id, "stay_id": body.stay_id, "rating": body.rating},
+        {"review_id": review_id, "stay_id": target_stay_id, "rating": body.rating},
     )
-    return connection.execute(
+    return _fetch_review_by_id(connection, review_id)
+
+
+def update_review(connection, review_id: int, user: CurrentUser, body) -> dict:
+    """Allow the review's guest author to update rating and/or comment."""
+    row = connection.execute(
         """
-        SELECT gr.review_id, gr.stay_id, gr.guest_id, g.full_name AS guest_name,
-               gr.rating, gr.comment, gr.created_at
+        SELECT gr.review_id, gr.stay_id, gr.guest_id, gr.rating, gr.comment, s.reservation_id
         FROM guest_review gr
-        LEFT JOIN guest g ON g.guest_id = gr.guest_id
+        JOIN stay s ON s.stay_id = gr.stay_id
         WHERE gr.review_id = %s
+        FOR UPDATE OF gr
         """,
         (review_id,),
     ).fetchone()
+    if row is None:
+        raise not_found("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá.")
+    if row["guest_id"] != user.guest_id:
+        raise forbidden("Bạn chỉ có thể chỉnh sửa đánh giá do chính mình gửi.")
+
+    new_rating = body.rating if body.rating is not None else row["rating"]
+    if body.comment is not None:
+        new_comment = body.comment.strip() or None
+    else:
+        new_comment = row["comment"]
+
+    connection.execute(
+        "UPDATE guest_review SET rating = %s, comment = %s WHERE review_id = %s",
+        (new_rating, new_comment, review_id),
+    )
+    audit(
+        connection,
+        user.user_id,
+        row["reservation_id"],
+        "REVIEW_UPDATED",
+        {"review_id": review_id, "stay_id": row["stay_id"], "rating": new_rating},
+    )
+    return _fetch_review_by_id(connection, review_id)
+
+
+def delete_review(connection, review_id: int, user: CurrentUser) -> dict:
+    """Allow either the review's guest author or ADMIN to delete a review."""
+    row = connection.execute(
+        """
+        SELECT gr.review_id, gr.stay_id, gr.guest_id, s.reservation_id
+        FROM guest_review gr
+        JOIN stay s ON s.stay_id = gr.stay_id
+        WHERE gr.review_id = %s
+        FOR UPDATE OF gr
+        """,
+        (review_id,),
+    ).fetchone()
+    if row is None:
+        raise not_found("REVIEW_NOT_FOUND", "Không tìm thấy đánh giá.")
+    if not user.is_admin and row["guest_id"] != user.guest_id:
+        raise forbidden("Chỉ chủ đánh giá hoặc quản trị viên (ADMIN) mới được xóa đánh giá này.")
+
+    connection.execute("DELETE FROM guest_review WHERE review_id = %s", (review_id,))
+    audit(
+        connection,
+        user.user_id,
+        row["reservation_id"],
+        "REVIEW_DELETED",
+        {"review_id": review_id, "stay_id": row["stay_id"]},
+    )
+    return {"deleted": True, "soft_deleted": False, "id": review_id}

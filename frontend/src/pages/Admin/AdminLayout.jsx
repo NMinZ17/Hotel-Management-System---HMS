@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext.jsx';
 import {
@@ -18,7 +18,9 @@ const menuItems = [
   { id: 'room-types', label: 'Loại phòng', icon: 'layers' },
   { id: 'amenities', label: 'Tiện nghi', icon: 'star' },
   { id: 'bookings', label: 'Đặt phòng', icon: 'calendar' },
+  { id: 'guests', label: 'Khách hàng', icon: 'users' },
   { id: 'housekeeping', label: 'Buồng phòng', icon: 'brush' },
+  { id: 'staff', label: 'Nhân viên', icon: 'user' },
   { id: 'reviews', label: 'Đánh giá', icon: 'star' },
   { id: 'reports', label: 'Báo cáo', icon: 'chart' },
 ];

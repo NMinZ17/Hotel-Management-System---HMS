@@ -111,14 +111,49 @@ apiClient.interceptors.response.use(
 export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
+  logout: () => apiClient.post('/api/auth/logout'),
   getMe: () => apiClient.get('/api/auth/me'),
   updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
 };
 
-// 2. API Phòng & Tìm phòng trống
+// 2. API Phòng, Loại phòng, Tiện nghi & Tìm phòng trống
 export const roomApi = {
   getAll: (params) => apiClient.get('/api/rooms', { params }),
   searchAvailable: (params) => apiClient.get('/api/availability', { params }),
+  create: (payload) => apiClient.post('/api/rooms', payload),
+  update: (roomId, payload) => apiClient.patch(`/api/rooms/${roomId}`, payload),
+  remove: (roomId) => apiClient.delete(`/api/rooms/${roomId}`),
+  getAmenities: (roomId) => apiClient.get(`/api/rooms/${roomId}/amenities`),
+  setAmenities: (roomId, amenityIds) =>
+    apiClient.put(`/api/rooms/${roomId}/amenities`, { amenity_ids: amenityIds }),
+};
+
+export const roomTypeApi = {
+  list: (params) => apiClient.get('/api/room-types', { params }),
+  create: (payload) => apiClient.post('/api/room-types', payload),
+  update: (roomTypeId, payload) => apiClient.patch(`/api/room-types/${roomTypeId}`, payload),
+  remove: (roomTypeId) => apiClient.delete(`/api/room-types/${roomTypeId}`),
+};
+
+export const amenityApi = {
+  list: (params) => apiClient.get('/api/amenities', { params }),
+  create: (payload) => apiClient.post('/api/amenities', payload),
+  update: (amenityId, payload) => apiClient.patch(`/api/amenities/${amenityId}`, payload),
+  remove: (amenityId) => apiClient.delete(`/api/amenities/${amenityId}`),
+};
+
+export const guestApi = {
+  list: (params) => apiClient.get('/api/guests', { params }),
+  create: (payload) => apiClient.post('/api/guests', payload),
+  update: (guestId, payload) => apiClient.patch(`/api/guests/${guestId}`, payload),
+  remove: (guestId) => apiClient.delete(`/api/guests/${guestId}`),
+};
+
+export const employeeApi = {
+  list: (params) => apiClient.get('/api/employees', { params }),
+  create: (payload) => apiClient.post('/api/employees', payload),
+  update: (employeeId, payload) => apiClient.patch(`/api/employees/${employeeId}`, payload),
+  remove: (employeeId) => apiClient.delete(`/api/employees/${employeeId}`),
 };
 
 // 3. API Đặt phòng & Check-in
@@ -153,14 +188,21 @@ export const receptionApi = {
 };
 
 export const serviceApi = {
-  getCatalog: () => apiClient.get('/api/services'),
+  getCatalog: (params) => apiClient.get('/api/services', { params }),
+  create: (payload) => apiClient.post('/api/services', payload),
+  update: (serviceId, payload) => apiClient.patch(`/api/services/${serviceId}`, payload),
+  remove: (serviceId) => apiClient.delete(`/api/services/${serviceId}`),
   getOrders: (params) => apiClient.get('/api/service-orders', { params }),
   createOrder: (payload) => apiClient.post('/api/service-orders', payload),
 };
 
 export const reviewApi = {
+  list: (params) => apiClient.get('/api/reviews', { params }),
   getByStay: (stayId) => apiClient.get('/api/reviews', { params: { stay_id: stayId } }),
+  getEligibleStays: () => apiClient.get('/api/reviews/eligible-stays'),
   create: (payload) => apiClient.post('/api/reviews', payload),
+  update: (reviewId, payload) => apiClient.patch(`/api/reviews/${reviewId}`, payload),
+  remove: (reviewId) => apiClient.delete(`/api/reviews/${reviewId}`),
 };
 
 // 5. API Dịch vụ bổ sung (Tuần 4)

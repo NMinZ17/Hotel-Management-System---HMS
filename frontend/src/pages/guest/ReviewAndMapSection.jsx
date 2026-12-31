@@ -6,6 +6,8 @@ const API_BASE = import.meta.env.VITE_API_URL || '';
 const SAMPLE_REVIEWS = [
   {
     id: 1,
+    guest_id: null,
+    stay_id: null,
     author: 'Nguyễn Minh Anh',
     date: '18/12/2026',
     rating: 5,
@@ -13,6 +15,8 @@ const SAMPLE_REVIEWS = [
   },
   {
     id: 2,
+    guest_id: null,
+    stay_id: null,
     author: 'Trần Quốc Bảo',
     date: '12/12/2026',
     rating: 5,
@@ -20,17 +24,12 @@ const SAMPLE_REVIEWS = [
   },
   {
     id: 3,
+    guest_id: null,
+    stay_id: null,
     author: 'Lê Thu Hà',
     date: '05/12/2026',
     rating: 4,
     comment: 'Phòng đẹp đúng như ảnh, giá hợp lý so với chất lượng. Sẽ quay lại vào lần công tác tới.',
-  },
-  {
-    id: 4,
-    author: 'Phạm Đức Mạnh',
-    date: '29/11/2026',
-    rating: 5,
-    comment: 'Rất hài lòng với trải nghiệm đặt phòng trực tuyến, thông tin rõ ràng và minh bạch.',
   },
 ];
 
@@ -165,10 +164,11 @@ export default function ReviewAndMapSection() {
               </strong>
               <div style={{ fontSize: 12.5, color: 'var(--hotel-muted)' }}>
                 {current.date}
+                {current.stay_id ? ` · Lưu trú #${current.stay_id}` : ''}
               </div>
             </div>
             <div style={{ fontSize: 16, fontWeight: 600, color: 'var(--hotel-text-heading)' }}>
-              {current.rating}/5
+              {current.rating}/5 ★
             </div>
           </div>
 
@@ -329,32 +329,24 @@ export default function ReviewAndMapSection() {
             <span className="map-label">ĐỊA CHỈ</span>
             <p>1 Pho Demo, Thanh Xuan, Ha Noi, Viet Nam</p>
           </div>
-
           <div className="map-info-block">
             <span className="map-label">LIÊN HỆ</span>
-            <p>0240000000</p>
-            <p style={{ textDecoration: 'underline' }}>test@hmsdemohotel.vn</p>
+            <p>+84 24 0000 0000</p>
+            <p>booking@hms.example</p>
           </div>
-
           <div className="map-info-block">
             <span className="map-label">GIỜ NHẬN / TRẢ PHÒNG</span>
-            <p>Nhận phòng (Check-in): 14:00</p>
-            <p>Trả phòng (Check-out): 12:00</p>
-          </div>
-
-          <div className="map-info-block">
-            <span className="map-label">THÔNG TIN KHÁCH SẠN</span>
-            <p>Tên: HMS Demo Hotel</p>
-            <p>Múi giờ: Asia/Ho_Chi_Minh</p>
+            <p>Nhận phòng: 14:00 · Trả phòng: 12:00</p>
           </div>
         </div>
-
-        <div className="map-frame-col">
+        <div className="map-embed-col">
           <iframe
-            title="Bản đồ vị trí HMS Demo Hotel"
-            src="https://www.google.com/maps/embed?pb=!1m18!1m12!1m3!1d3724.9096810072124!2d105.80458487471381!3d20.99625728889523!2m3!1f0!2f0!3f0!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3135ac9647b0d4a9%3A0x6304f54117d371c0!2zMzM0IE5ndXnhu4VuIFRyw6NpLCBUaGFuaCBYdcOibiwgSMOgIE7hu5lpLCBWaeG7h3QgTmFt!5e0!3m2!1svi!2s!4v1798705708865!5m2!1svi!2s"
-            style={{ width: '100%', height: '100%', minHeight: 360, border: 0, display: 'block' }}
+            title="HMS Demo Hotel Location"
+            src="https://www.openstreetmap.org/export/embed.html?bbox=105.795%2C20.990%2C105.820%2C21.008&layer=mapnik"
+            style={{ width: '100%', height: '100%', minHeight: 260, border: 0 }}
             loading="lazy"
+            referrerPolicy="no-referrer"
+            sandbox="allow-scripts allow-same-origin"
           />
         </div>
       </section>

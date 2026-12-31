@@ -1,13 +1,23 @@
+import logging
+
 from fastapi import APIRouter, Depends, Request
 
 from app.db import get_db, get_tx
-from app.deps import CurrentUser, current_user, load_user
+from app.deps import CurrentUser, client_ip, current_user, load_user
 from app.errors import ApiError, conflict, unauthorized
 from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenOut, UserOut
-from app.security import create_token, hash_password, verify_password
+from app.security import (
+    allow_login_attempt,
+    create_token,
+    hash_password,
+    is_secret_usable,
+    revoke_token,
+    verify_password,
+)
 from app.services.booking import ID_LOCK, next_id
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
+security_logger = logging.getLogger("hms.security")
 
 # Verifying against a fixed hash keeps unknown-email timing close to wrong-password.
 _DUMMY_HASH = hash_password("not-a-real-password")
@@ -26,10 +36,11 @@ def _user_out(user: CurrentUser) -> UserOut:
 
 
 def _secret(request: Request) -> str:
-    secret = request.app.state.settings.auth_secret
-    if not secret:
+    settings = request.app.state.settings
+    secret = settings.auth_secret
+    if not is_secret_usable(secret, is_production=settings.is_production):
         raise ApiError(
-            503, "AUTH_NOT_CONFIGURED", "Máy chủ chưa cấu hình AUTH_SECRET để đăng nhập."
+            503, "AUTH_NOT_CONFIGURED", "Máy chủ chưa cấu hình AUTH_SECRET hợp lệ để đăng nhập."
         )
     return secret
 
@@ -65,11 +76,17 @@ def register(body: RegisterRequest, request: Request) -> UserOut:
             (guest_id, user_id, body.full_name, body.phone, email),
         )
         user = load_user(connection, user_id)
+    security_logger.info("AUTH_REGISTER_OK user_id=%s ip=%s", user.user_id, client_ip(request))
     return _user_out(user)
 
 
 @router.post("/login", response_model=TokenOut, summary="Đăng nhập, nhận access token")
 def login(body: LoginRequest, request: Request) -> TokenOut:
+    settings = request.app.state.settings
+    ip = client_ip(request)
+    if not allow_login_attempt(ip, settings.rate_limit_login_per_min):
+        security_logger.warning("AUTH_RATE_LIMITED ip=%s", ip)
+        raise ApiError(429, "RATE_LIMITED", "Bạn thao tác đăng nhập quá nhiều lần. Vui lòng thử lại sau 1 phút.")
     secret = _secret(request)
     with get_db(request) as connection:
         row = connection.execute(
@@ -81,13 +98,22 @@ def login(body: LoginRequest, request: Request) -> TokenOut:
         valid = verify_password(body.password, stored) and row is not None
         user = load_user(connection, row["user_id"]) if valid else None
     if user is None:
+        security_logger.warning("AUTH_LOGIN_FAILED ip=%s", ip)
         raise unauthorized("Email hoặc mật khẩu không đúng.")
-    ttl = request.app.state.settings.token_ttl_seconds
+    ttl = settings.token_ttl_seconds
+    security_logger.info("AUTH_LOGIN_OK user_id=%s ip=%s", user.user_id, ip)
     return TokenOut(
         access_token=create_token(user.user_id, secret, ttl),
         expires_in=ttl,
         user=_user_out(user),
     )
+
+
+@router.post("/logout", summary="Đăng xuất và thu hồi access token hiện tại")
+def logout(request: Request, user: CurrentUser = Depends(current_user)) -> dict[str, bool]:
+    revoke_token(user.token_jti, user.token_exp)
+    security_logger.info("AUTH_LOGOUT user_id=%s ip=%s", user.user_id, client_ip(request))
+    return {"logged_out": True}
 
 
 @router.get("/me", response_model=UserOut, summary="Thông tin tài khoản đang đăng nhập")
@@ -118,7 +144,8 @@ def update_me(
                 "UPDATE employee SET full_name = %s WHERE employee_id = %s",
                 (body.full_name, user.employee_id),
             )
-        updated = load_user(connection, user.user_id)
+        updated = load_user(connection, user.user_id, token_jti=user.token_jti, token_exp=user.token_exp)
     if updated is None:
         raise unauthorized("Tài khoản không tồn tại hoặc đã bị khóa.")
+    security_logger.info("AUTH_PROFILE_UPDATED user_id=%s ip=%s", user.user_id, client_ip(request))
     return _user_out(updated)
