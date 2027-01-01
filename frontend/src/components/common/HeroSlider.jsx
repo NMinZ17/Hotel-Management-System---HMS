@@ -6,14 +6,14 @@ const SLIDES = [
     image: '/images/view_bancong.jpg',
     position: 'center 55%',
     tag: 'TRẢI NGHIỆM NGHỈ NGƠI SANG TRỌNG',
-    title: 'HMS Demo Hotel',
+    title: 'HMS Hotel',
     subtitle: 'Không gian tinh tế giữa lòng Hà Nội với dịch vụ tận tâm.',
   },
   {
     image: '/images/room_slider.png',
     position: 'center 75%',
     tag: 'PHÒNG NGHỈ & SUITES',
-    title: 'Thiết kế đẳng cấp, tiện nghi trọn vẹn',
+    title: 'Thiết kế tinh tế, tiện nghi trọn vẹn',
     subtitle: 'Tận hưởng tầm nhìn thoáng đãng và nội thất sang trọng.',
   },
   {

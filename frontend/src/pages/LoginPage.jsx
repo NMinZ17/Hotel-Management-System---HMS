@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
+import OtpScreen from '../components/common/OtpScreen';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -37,24 +38,22 @@ export default function LoginPage() {
   };
 
   const validateForm = () => {
-    if (!formData.email.trim()) return 'Vui lòng nhập email.';
-    if (!formData.password) return 'Vui lòng nhập mật khẩu.';
-    if (mode === 'register') {
-      if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (formData.password.length < 8) return 'Mật khẩu cần tối thiểu 8 ký tự.';
-      if (!/[A-Za-z]/.test(formData.password) || !/[0-9]/.test(formData.password)) {
-        return 'Mật khẩu phải bao gồm cả chữ cái và chữ số.';
+      if (!formData.email.trim()) return 'Vui lòng nhập email.';
+      if (!formData.password) return 'Vui lòng nhập mật khẩu.';
+      if (mode === 'register') {
+        if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
+        if (!/^0\d{9}$/.test(formData.phone.trim())) {
+          return 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.';
+        }
+        if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
+          return 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
+        }
+        if (formData.password !== formData.confirm_password) {
+          return 'Mật khẩu xác nhận không khớp.';
+        }
       }
-      const phone = formData.phone.trim();
-      if (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone)) {
-        return 'Vui lòng nhập số điện thoại hợp lệ.';
-      }
-      if (formData.password !== formData.confirm_password) {
-        return 'Mật khẩu xác nhận không khớp.';
-      }
-    }
-    return '';
-  };
+      return '';
+    };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -89,9 +88,7 @@ export default function LoginPage() {
           phone: formData.phone.trim(),
           password: formData.password,
         });
-        setSuccessMsg('Đăng ký tài khoản thành công. Vui lòng đăng nhập.');
-        setMode('login');
-        setFormData((prev) => ({ ...prev, password: '', confirm_password: '' }));
+        setMode('otp');
       }
     } catch (err) {
       setErrorMsg(err.message || 'Không thể xác thực tài khoản.');
@@ -118,6 +115,20 @@ export default function LoginPage() {
     color: 'var(--hotel-input-text)',
   };
 
+  if (mode === 'otp') {
+    return (
+      <OtpScreen
+        email={formData.email.trim()}
+        onBack={() => setMode('register')}
+        onSuccess={() => {
+          setMode('login');
+          setSuccessMsg('Đăng ký thành công. Vui lòng đăng nhập.');
+          setFormData((prev) => ({ ...prev, password: '', confirm_password: '' }));
+        }}
+      />
+    );
+  }
+
   return (
     <div
       style={{
@@ -125,7 +136,7 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: 'linear-gradient(135deg, #f9f4e8 0%, #e9dcc3 100%)',
+        background: "linear-gradient(rgba(15,17,21,.6), rgba(15,17,21,.6)), url('/images/view_ngoai.jpg') center / cover",
         padding: 20,
       }}
     >
@@ -144,23 +155,28 @@ export default function LoginPage() {
       >
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Link to="/rooms" style={{ textDecoration: 'none' }}>
-            <div
+            <img
+              src="/logo_hms.jpg"
+              alt="HMS Hotel"
+              width="80"
+              height="80"
               style={{
-                display: 'inline-block',
+                borderRadius: '50%',
+                objectFit: 'contain',
+                backgroundColor: '#fff',
+                padding: 8,
                 border: '1.5px solid var(--hotel-gold)',
-                color: 'var(--hotel-gold)',
-                padding: '4px 10px',
-                fontSize: 12,
-                fontWeight: 700,
-                letterSpacing: 1.5,
-                marginBottom: 8,
               }}
-            >
-              HMS
-            </div>
-            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, margin: 0, color: 'var(--hotel-text-heading)' }}>
-              {mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
-            </h1>
+            />
+            <p style={{ margin: '12px 0 4px', fontSize: 12, letterSpacing: 3, color: 'var(--hotel-gold)' }}>
+              {mode === 'login' ? 'CHÀO MỪNG BẠN TRỞ LẠI CÙNG HMS' : 'LẦN ĐẦU GHÉ THĂM, CHÚNG MÌNH MUỐN BIẾT THÊM VỀ BẠN'}
+            </p>
+            <p style={{ fontFamily: 'var(--font-serif)', fontSize: 12, margin: 0, color: 'var(--hotel-text-heading)' }}>
+              {mode === 'login' ? 'HMS vẫn luôn chờ bạn đó.' : 'Chạm logo nếu bạn muốn quay lại tìm hiểu thêm về HMS trước khi đăng ký nhé.'}
+            </p>
+            <p style={{ fontSize: 14, color: 'var(--hotel-muted)' }}>
+              {mode === 'login' ? 'Đăng nhập để đặt phòng.' : 'Tạo tài khoản mới.'}
+            </p>
           </Link>
         </div>
 
@@ -205,7 +221,7 @@ export default function LoginPage() {
             <>
               <div style={{ marginBottom: 14 }}>
                 <label htmlFor="full_name" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                  Họ và tên <span style={{ color: '#ef4444' }}>*</span>
+                  Họ và tên
                 </label>
                 <input id="full_name" name="full_name" type="text" value={formData.full_name} onChange={handleChange} disabled={submitting} placeholder="Nguyễn Văn A" style={inputStyle} />
               </div>
@@ -221,14 +237,14 @@ export default function LoginPage() {
 
           <div style={{ marginBottom: 14 }}>
             <label htmlFor="email" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-              Email <span style={{ color: '#ef4444' }}>*</span>
+              Email
             </label>
             <input id="email" name="email" type="email" value={formData.email} onChange={handleChange} disabled={submitting} placeholder="khachhang@example.com" style={inputStyle} />
           </div>
 
           <div style={{ marginBottom: 14 }}>
             <label htmlFor="password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-              Mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+              Mật khẩu
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -259,12 +275,17 @@ export default function LoginPage() {
                 {showPassword ? '🙈' : '👁'}
               </button>
             </div>
+            {mode === 'register' && (
+              <small style={{ display: 'block', marginTop: 6, color: 'var(--hotel-muted)' }}>
+                Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
+              </small>
+            )}
           </div>
 
           {mode === 'register' && (
             <div style={{ marginBottom: 18 }}>
               <label htmlFor="confirm_password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                Xác nhận mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+                Xác nhận mật khẩu
               </label>
               <input
                 id="confirm_password"

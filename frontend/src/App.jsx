@@ -12,6 +12,8 @@ import AdminApp from './pages/Admin/AdminPages';
 import StaffPages from './pages/staff/StaffPages';
 import './App.css';
 import SiteFooter from './pages/guest/SiteFooter';
+import AOS from 'aos';
+import 'aos/dist/aos.css';
 
 const getCurrentUser = () => {
   try {
@@ -109,7 +111,7 @@ const Layout = () => {
         <div className="nav-left">
           <Link to="/rooms" className="nav-brand">
             <img
-              src="/logo_hms.png"
+              src="/logo_hms.jpg"
               alt="HMS Hotel Logo"
               className="nav-logo-img"
             />
@@ -207,6 +209,13 @@ const Layout = () => {
 };
 
 function App() {
+  useEffect(() => {
+    AOS.init({
+      duration: 800, // tốc độ chạy hiệu ứng (0.8s)
+      once: true,    // chỉ chạy 1 lần khi cuộn tới
+      offset: 80,    // cách đáy màn hình 80px thì bắt đầu hiện
+    });
+  }, []);
   return (
     <AuthProvider>
       <Router>
