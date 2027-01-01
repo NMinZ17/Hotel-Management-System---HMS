@@ -14,6 +14,7 @@ import './App.css';
 import SiteFooter from './pages/guest/SiteFooter';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
+import ClickEffect from './components/common/ClickEffect';
 
 const getCurrentUser = () => {
   try {
@@ -218,6 +219,7 @@ function App() {
   }, []);
   return (
     <AuthProvider>
+      <ClickEffect />
       <Router>
         <Routes>
           <Route element={<Layout />}>
