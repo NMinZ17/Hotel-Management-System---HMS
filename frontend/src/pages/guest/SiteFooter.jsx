@@ -30,9 +30,9 @@ export default function SiteFooter() {
           <div className="footer-col">
             <div className="footer-brand-title">HMS Demo Hotel</div>
             <ul>
-              <li><a href="https://www.google.com/maps/search/?api=1&query=1+Pho+Demo+Thanh+Xuan+Ha+Noi" target="_blank" rel="noopener noreferrer">1 Phố Demo, Thanh Xuân, Hà Nội</a></li>
+              <li><a href="https://maps.app.goo.gl/A2yJQgCvWc2qQipp6" target="_blank" rel="noopener noreferrer">334 Nguyễn Trãi, Thanh Xuân, Hà Nội</a></li>
               <li>Hotline: <a href="tel:0240000000">024 0000 000</a></li>
-              <li>Email: <a href="mailto:info@hmsdemohotel.vn">info@hmsdemohotel.vn</a></li>
+              <li>Email: <a href="mailto:info@hmsdemohotel.vn">hmshotel.info@gmail.com</a></li>
               <li>Múi giờ: Asia/Ho_Chi_Minh</li>
             </ul>
             <div className="footer-socials">

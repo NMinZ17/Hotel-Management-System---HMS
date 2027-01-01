@@ -328,7 +328,7 @@ export default function ReviewAndMapSection() {
         <div className="map-info-col">
           <div className="map-info-block">
             <span className="map-label">ĐỊA CHỈ</span>
-            <p>1 Pho Demo, Thanh Xuan, Ha Noi, Viet Nam</p>
+            <p>334 Nguyen Trai, Thanh Xuan, Ha Noi, Viet Nam</p>
           </div>
           <div className="map-info-block">
             <span className="map-label">LIÊN HỆ</span>

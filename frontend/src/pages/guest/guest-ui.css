@@ -154,3 +154,26 @@ body { background: color-mix(in srgb, var(--hotel-surface) 92%, var(--hotel-text
     grid-template-columns: 1fr;
   }
 }
+
+/* Thẻ phòng không khung */
+.rooms-grid .room-card { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+.rooms-grid .room-card:hover { transform: none; box-shadow: none; }
+.rooms-grid .room-card-image-wrap { height: auto; }
+.rooms-grid .room-card-body { padding: 20px 0 0; }
+.rooms-grid .room-card-footer { border-top: 0; }
+.rooms-grid .room-card-title { font-weight: 500; text-transform: uppercase; letter-spacing: .5px; color: var(--hotel-text); }
+.rooms-grid .room-card-image-wrap img { transition: opacity .25s; }
+.rooms-grid .room-card:hover img { opacity: .88; }
+
+.rooms-grid {
+  width: min(1320px, 92vw);
+  position: relative;
+  left: 50%;
+  transform: translateX(-50%);
+  grid-template-columns: repeat(3, 1fr);
+  gap: 48px 24px;
+}
+.rooms-grid .room-card-image-wrap img { aspect-ratio: 3 / 2; }
+
+@media (max-width: 900px) { .rooms-grid { grid-template-columns: repeat(2, 1fr); } }
+@media (max-width: 600px) { .rooms-grid { grid-template-columns: 1fr; } }
