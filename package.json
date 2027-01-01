@@ -1,0 +1,6 @@
+{
+  "dependencies": {
+    "aos": "^2.3.4",
+    "framer-motion": "^15.1.0"
+  }
+}

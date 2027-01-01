@@ -1,6 +1,6 @@
 export const DEPOSIT_PERCENT = 30;
 export const FREE_CANCEL_DAYS = 3;
-export const BANK = { id: 'VietinBank', account: '105613152006', name: 'MAI NGOC LINH' };
+export const BANK = { id: 'BIDV', account: '100000000006', name: 'HMS Hotel' };
 
 export const depositOf = (total) => Math.round((Number(total) * DEPOSIT_PERCENT) / 100);
 
