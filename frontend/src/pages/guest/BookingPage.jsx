@@ -213,7 +213,7 @@ export default function BookingPage() {
     try {
       const res = await reservationApi.create(payload);
       setConfirmationData(res.data);
-      ssetBookingLines([]);
+      setBookingLines([]);
       const bookedCounts = new Map();
       bookingLines.forEach((line) => {
         bookedCounts.set(line.room_type_id, (bookedCounts.get(line.room_type_id) || 0) + 1);
@@ -271,6 +271,7 @@ export default function BookingPage() {
       {/* 1. Form tìm phòng */}
       <form
         onSubmit={handleSearch}
+        data-aos="fade-up"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
@@ -449,14 +450,16 @@ export default function BookingPage() {
 
       {!loadingRooms && availabilityItems.length > 0 && (
         <section className="g-section">
-          <h2>Loại phòng còn trống ({availabilityItems.length})</h2>
+          <h2 style={{ fontFamily: 'var(--font-serif)' }}>
+            Loại phòng còn trống ({availabilityItems.length})
+            </h2>
           <div className="g-grid">
             {availabilityItems.map((item) => {
               const type = item.room_type || {};
               const nightly = item.nightly_price ?? type.base_price;
               const picked = bookingLines.filter((l) => l.room_type_id === type.room_type_id).length;
               return (
-                <article key={type.room_type_id} className="g-card">
+                <article key={type.room_type_id} className="g-card" data-aos="fade-up" data-aos-delay={(item.room_type_id % 3) * 100}>
                   <img className="g-photo" src={roomImage(type)} alt={type.name} />
                   <div className="g-body">
                     <h3>{type.name}</h3>
@@ -554,7 +557,7 @@ export default function BookingPage() {
               const imgSrc = roomImage(room.room_type);
               const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
               return (
-                <article key={room.room_id} className="room-card">
+                <article key={room.room_id} className="room-card" data-aos="fade-up" data-aos-delay={(idx % 3) * 100}>
                   <div className="room-card-image-wrap">
                     <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
                   </div>

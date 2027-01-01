@@ -156,7 +156,7 @@ export default function ReviewAndMapSection() {
   return (
     <div style={{ marginTop: 64 }}>
       {/* ========== PHẦN 1: ĐÁNH GIÁ TỪ KHÁCH HÀNG ========== */}
-      <section className="review-section">
+      <section className="review-section" data-aos="fade-up">
         <div className="review-left">
           <div className="review-meta">
             <div>
@@ -325,7 +325,7 @@ export default function ReviewAndMapSection() {
 
       {/* ========== PHẦN 2: ĐỊA CHỈ & BẢN ĐỒ ========== */}
       <section className="map-section">
-        <div className="map-info-col">
+        <div className="map-info-col" data-aos="fade-right">
           <div className="map-info-block">
             <span className="map-label">ĐỊA CHỈ</span>
             <p>334 Nguyen Trai, Thanh Xuan, Ha Noi, Viet Nam</p>
@@ -333,16 +333,16 @@ export default function ReviewAndMapSection() {
           <div className="map-info-block">
             <span className="map-label">LIÊN HỆ</span>
             <p>+84 24 0000 0000</p>
-            <p>booking@hms.example</p>
+            <p>hmshotel.info@gmail.com</p>
           </div>
           <div className="map-info-block">
             <span className="map-label">GIỜ NHẬN / TRẢ PHÒNG</span>
             <p>Nhận phòng: 14:00 · Trả phòng: 12:00</p>
           </div>
         </div>
-        <div className="map-embed-col">
+        <div className="map-embed-col" data-aos="fade-left">
           <iframe
-            title="HMS Demo Hotel Location"
+            title="HMS Hotel Location"
             src="https://www.openstreetmap.org/export/embed.html?bbox=105.795%2C20.990%2C105.820%2C21.008&layer=mapnik"
             style={{ width: '100%', height: '100%', minHeight: 260, border: 0 }}
             loading="lazy"

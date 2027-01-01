@@ -230,7 +230,7 @@ export default function RoomsPage() {
         </section>
         {searchError && <p role="alert" style={{ color: 'var(--status-danger-text)' }}>{searchError}</p>}
 
-        <div style={{ textAlign: 'center', marginBottom: 32 }}>
+        <div data-aos="fade-up" style={{ textAlign: 'center', marginBottom: 32 }}>
           <h1
             style={{
               fontFamily: 'var(--font-serif)',
@@ -263,7 +263,7 @@ export default function RoomsPage() {
               const amenities = Array.isArray(room.amenities) ? room.amenities : [];
 
               return (
-                <article key={room.room_id} className="room-card">
+                <article key={room.room_id} className="room-card" data-aos="fade-up" data-aos-delay={(idx % 3) * 100}>
                   <div className="room-card-image-wrap">
                     <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
                   </div>
