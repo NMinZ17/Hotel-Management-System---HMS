@@ -7,3 +7,12 @@
 .svc ul { list-style: none; padding: 0; margin: 0; }
 .svc li { display: flex; justify-content: space-between; gap: 16px; padding: 8px 0; border-bottom: 1px solid var(--hotel-border); }
 .svc-note { color: var(--hotel-muted); font-size: 14px; }
+
+/* Hover zoom ảnh cho thẻ dịch vụ */
+.service-home-img-wrap img {
+  transition: transform 0.55s ease;
+}
+
+.service-home-card:hover .service-home-img-wrap img {
+  transform: scale(1.06);
+}

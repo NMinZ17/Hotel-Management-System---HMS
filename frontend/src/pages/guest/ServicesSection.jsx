@@ -37,7 +37,7 @@ export default function ServicesSection() {
 
   return (
     <section className="g-section services-home-section">
-      <div style={{ textAlign: 'center', marginBottom: 28 }}>
+      <div data-aos="fade-up" style={{ textAlign: 'center', marginBottom: 28 }}>
         <h2 className="luxury-section-title">DỊCH VỤ &amp; TIỆN ÍCH</h2>
         <p style={{ color: 'var(--hotel-muted)', fontSize: 14 }}>
           Các dịch vụ hiện có tại HMS Demo Hotel
@@ -45,8 +45,8 @@ export default function ServicesSection() {
       </div>
 
       <div className="services-home-grid">
-        {HOTEL_SERVICES.map((service) => (
-          <article key={service.service_id} className="g-card service-home-card">
+        {HOTEL_SERVICES.map((service, idx) => (
+          <article key={service.service_id} className="g-card service-home-card" data-aos="fade-up" data-aos-delay={(idx % 3) * 100}>
             <div className="service-home-img-wrap">
               <img src={service.image} alt={service.name} className="g-photo" />
               <span className="service-home-badge">{service.category}</span>

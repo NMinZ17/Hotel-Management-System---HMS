@@ -5,7 +5,7 @@
 .g-body { flex: 1; padding: 18px; display: flex; flex-direction: column; gap: 8px; }
 .g-body h3 { font-family: var(--font-serif); font-size: 22px; }
 .g-muted { color: var(--hotel-muted); font-size: 14px; }
-.g-price { font-size: 18px; font-weight: 700; }
+.g-price { font-size: 18px; font-weight: 700; color: var(--hotel-gold); }
 .g-list { display: flex; flex-direction: column; gap: 16px; margin-bottom: 24px; }
 .g-row { flex-direction: row; }
 .g-thumb { width: 180px; object-fit: cover; }
