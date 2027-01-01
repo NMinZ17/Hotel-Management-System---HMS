@@ -111,6 +111,8 @@ apiClient.interceptors.response.use(
 export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
+  sendRegisterOtp: (email) => apiClient.post('/api/auth/register/send-otp', { email }),
+  registerWithOtp: (payload) => apiClient.post('/api/auth/register/complete', payload),
   logout: () => apiClient.post('/api/auth/logout'),
   getMe: () => apiClient.get('/api/auth/me'),
   updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
@@ -163,6 +165,7 @@ export const reservationApi = {
   getById: (id) => apiClient.get(`/api/reservations/${id}`),
   cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
   checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
+  payDeposit: (id, payload) => apiClient.post(`/api/reservations/${id}/deposit`, payload),
 };
 
 // 4. API Lưu trú, Folio, Hóa đơn & Thanh toán (Tuần 3)

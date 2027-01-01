@@ -12,6 +12,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 from app.deps import CurrentUser
 from app.errors import conflict, forbidden, invalid, not_found
+from app.services import deposit
 
 ID_LOCK = 7_420_001
 MAX_NIGHTS = 30
@@ -347,6 +348,19 @@ def create_reservation(connection, user: CurrentUser, body) -> dict:
             "discount_amount": str(discount_amount),
         },
     )
+    total_price = max(Decimal("0.00"), subtotal - discount_amount)
+    if body.pay_deposit_now and total_price > 0:
+        deposit.record_deposit(
+            connection,
+            reservation_id=reservation_id,
+            total_price=total_price,
+            amount=body.deposit_amount,
+            method=body.deposit_method,
+            transaction_ref=body.deposit_transaction_ref,
+            note="Dat coc khi tao don dat phong",
+            actor_user_id=user.user_id,
+            audit_fn=audit,
+        )
     return fetch_reservations(connection, [reservation_id])[0]
 
 
@@ -411,6 +425,7 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
         row["reservation_id"]: row
         for row in connection.execute(DISCOUNTS_SQL, (reservation_ids,)).fetchall()
     }
+    deposits_map = deposit.fetch_deposits_map(connection, reservation_ids)
     result = []
     for head in heads:
         rid = head["reservation_id"]
@@ -426,6 +441,10 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
         else:
             discount_code = disc["code"] if disc else None
             discount_amount = Decimal("0.00")
+        total_price = max(Decimal("0.00"), subtotal - discount_amount)
+        dep_summary = deposit.summarize_deposits(
+            total_price, deposits_map.get(rid, []), head["status"]
+        )
         result.append(
             {
                 **head,
@@ -433,7 +452,8 @@ def fetch_reservations(connection, reservation_ids: list[int]) -> list[dict]:
                 "subtotal": subtotal,
                 "discount_code": discount_code,
                 "discount_amount": discount_amount,
-                "total_price": max(Decimal("0.00"), subtotal - discount_amount),
+                "total_price": total_price,
+                **dep_summary,
             }
         )
     return result
@@ -528,7 +548,42 @@ def cancel_reservation(
         "UPDATE reservation_room SET is_cancelled = TRUE WHERE reservation_id = %s",
         (reservation_id,),
     )
+    earliest_ci = connection.execute(
+        "SELECT MIN(check_in_date) AS ci FROM reservation_room WHERE reservation_id = %s",
+        (reservation_id,),
+    ).fetchone()
+    deposit.settle_deposits_on_cancel(
+        connection,
+        reservation_id,
+        earliest_ci["ci"] if earliest_ci else None,
+        user.user_id,
+        audit,
+    )
     cleaned_reason = reason.strip() if reason and reason.strip() else None
     details = {"reason": cleaned_reason} if cleaned_reason else {}
     audit(connection, user.user_id, reservation_id, "RESERVATION_CANCELLED", details)
+    return fetch_reservations(connection, [reservation_id])[0]
+
+
+def pay_reservation_deposit(connection, reservation_id: int, user: CurrentUser, body) -> dict:
+    """Record a reservation deposit for a CONFIRMED reservation owned by guest or staff."""
+    connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
+    head = _owned_head(connection, reservation_id, user, lock=True)
+    if head["status"] != "CONFIRMED":
+        raise conflict(
+            "RESERVATION_NOT_DEPOSITABLE",
+            "Chỉ có thể thanh toán tiền cọc cho đơn ở trạng thái CONFIRMED.",
+        )
+    detail = fetch_reservations(connection, [reservation_id])[0]
+    deposit.record_deposit(
+        connection,
+        reservation_id=reservation_id,
+        total_price=Decimal(detail["total_price"]),
+        amount=body.amount,
+        method=body.method,
+        transaction_ref=body.transaction_ref,
+        note=body.note,
+        actor_user_id=user.user_id,
+        audit_fn=audit,
+    )
     return fetch_reservations(connection, [reservation_id])[0]

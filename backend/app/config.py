@@ -26,16 +26,27 @@ class Settings:
     commit_sha: str = "local"
     public_read_only: bool = False
     rate_limit_login_per_min: int = 0
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_from: str = ""
+    smtp_use_tls: bool = True
 
     @property
     def is_production(self) -> bool:
         return self.app_env.lower() == "production"
+
+    @property
+    def smtp_configured(self) -> bool:
+        return bool(self.smtp_host.strip())
 
     @classmethod
     def from_environment(cls) -> "Settings":
         # Existing environment variables take precedence over backend/.env.
         load_dotenv(Path(__file__).resolve().parents[1] / ".env", override=False)
         origins = os.getenv("CORS_ORIGINS")
+        smtp_user = os.getenv("SMTP_USER", "").strip()
         return cls(
             database_url=os.getenv("DATABASE_URL", "").strip(),
             auth_secret=os.getenv("AUTH_SECRET", "").strip(),
@@ -47,6 +58,12 @@ class Settings:
             rate_limit_login_per_min=max(
                 0, int(os.getenv("HMS_RATE_LIMIT_LOGIN_PER_MIN", "0"))
             ),
+            smtp_host=os.getenv("SMTP_HOST", "").strip(),
+            smtp_port=int(os.getenv("SMTP_PORT", "587")),
+            smtp_user=smtp_user,
+            smtp_password=os.getenv("SMTP_PASSWORD", "").strip(),
+            smtp_from=os.getenv("SMTP_FROM", "").strip() or smtp_user or "no-reply@hms.local",
+            smtp_use_tls=_parse_bool(os.getenv("SMTP_USE_TLS"), True),
             cors_origins=(
                 tuple(origin.strip() for origin in origins.split(",") if origin.strip())
                 if origins is not None

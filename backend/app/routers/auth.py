@@ -5,7 +5,16 @@ from fastapi import APIRouter, Depends, Request
 from app.db import get_db, get_tx
 from app.deps import CurrentUser, client_ip, current_user, load_user
 from app.errors import ApiError, conflict, unauthorized
-from app.schemas import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenOut, UserOut
+from app.schemas import (
+    LoginRequest,
+    ProfileUpdateRequest,
+    RegisterRequest,
+    RegisterWithOtpRequest,
+    SendRegisterOtpOut,
+    SendRegisterOtpRequest,
+    TokenOut,
+    UserOut,
+)
 from app.security import (
     allow_login_attempt,
     create_token,
@@ -15,6 +24,7 @@ from app.security import (
     verify_password,
 )
 from app.services.booking import ID_LOCK, next_id
+from app.services.email_otp import issue_register_otp, verify_register_otp
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 security_logger = logging.getLogger("hms.security")
@@ -45,37 +55,73 @@ def _secret(request: Request) -> str:
     return secret
 
 
+def _create_guest_account(connection, email: str, password: str, full_name: str, phone: str) -> CurrentUser:
+    password_hash = hash_password(password)
+    connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
+    exists = connection.execute(
+        "SELECT 1 FROM app_user WHERE lower(email) = %s", (email,)
+    ).fetchone()
+    if exists:
+        raise conflict("EMAIL_TAKEN", "Email này đã được đăng ký.")
+    role = connection.execute("SELECT role_id FROM role WHERE code = 'GUEST'").fetchone()
+    if role is None:
+        raise ApiError(503, "ROLE_MISSING", "Hệ thống chưa có vai trò GUEST.")
+    user_id = next_id(connection, "app_user", "user_id")
+    guest_id = next_id(connection, "guest", "guest_id")
+    connection.execute(
+        "INSERT INTO app_user (user_id, email, password_hash, is_active, created_at) "
+        "VALUES (%s, %s, %s, TRUE, now())",
+        (user_id, email, password_hash),
+    )
+    connection.execute(
+        "INSERT INTO user_role (user_id, role_id) VALUES (%s, %s)",
+        (user_id, role["role_id"]),
+    )
+    connection.execute(
+        "INSERT INTO guest (guest_id, user_id, full_name, phone, email) "
+        "VALUES (%s, %s, %s, %s, %s)",
+        (guest_id, user_id, full_name, phone, email),
+    )
+    return load_user(connection, user_id)
+
+
+@router.post(
+    "/register/send-otp",
+    response_model=SendRegisterOtpOut,
+    summary="Gửi mã OTP 6 chữ số qua email trước khi đăng ký",
+)
+def send_register_otp(body: SendRegisterOtpRequest, request: Request) -> SendRegisterOtpOut:
+    with get_tx(request) as connection:
+        result = issue_register_otp(connection, body.email, request.app.state.settings)
+    security_logger.info(
+        "AUTH_REGISTER_OTP_SENT email=%s delivery=%s ip=%s",
+        result["email"],
+        result["delivery"],
+        client_ip(request),
+    )
+    return SendRegisterOtpOut(**result)
+
+
+@router.post(
+    "/register/complete",
+    response_model=UserOut,
+    status_code=201,
+    summary="Xác minh mã OTP email và hoàn tất đăng ký tài khoản khách",
+)
+def register_complete(body: RegisterWithOtpRequest, request: Request) -> UserOut:
+    email = body.email.lower()
+    with get_tx(request) as connection:
+        verify_register_otp(connection, email, body.otp_code)
+        user = _create_guest_account(connection, email, body.password, body.full_name, body.phone)
+    security_logger.info("AUTH_REGISTER_OTP_OK user_id=%s ip=%s", user.user_id, client_ip(request))
+    return _user_out(user)
+
+
 @router.post("/register", response_model=UserOut, status_code=201, summary="Đăng ký tài khoản khách")
 def register(body: RegisterRequest, request: Request) -> UserOut:
     email = body.email.lower()
-    password_hash = hash_password(body.password)
     with get_tx(request) as connection:
-        connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
-        exists = connection.execute(
-            "SELECT 1 FROM app_user WHERE lower(email) = %s", (email,)
-        ).fetchone()
-        if exists:
-            raise conflict("EMAIL_TAKEN", "Email này đã được đăng ký.")
-        role = connection.execute("SELECT role_id FROM role WHERE code = 'GUEST'").fetchone()
-        if role is None:
-            raise ApiError(503, "ROLE_MISSING", "Hệ thống chưa có vai trò GUEST.")
-        user_id = next_id(connection, "app_user", "user_id")
-        guest_id = next_id(connection, "guest", "guest_id")
-        connection.execute(
-            "INSERT INTO app_user (user_id, email, password_hash, is_active, created_at) "
-            "VALUES (%s, %s, %s, TRUE, now())",
-            (user_id, email, password_hash),
-        )
-        connection.execute(
-            "INSERT INTO user_role (user_id, role_id) VALUES (%s, %s)",
-            (user_id, role["role_id"]),
-        )
-        connection.execute(
-            "INSERT INTO guest (guest_id, user_id, full_name, phone, email) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (guest_id, user_id, body.full_name, body.phone, email),
-        )
-        user = load_user(connection, user_id)
+        user = _create_guest_account(connection, email, body.password, body.full_name, body.phone)
     security_logger.info("AUTH_REGISTER_OK user_id=%s ip=%s", user.user_id, client_ip(request))
     return _user_out(user)
 

@@ -44,6 +44,11 @@ export default function MyReservationsPage() {
   const [cancelReason, setCancelReason] = useState('');
   const [submittingCancel, setSubmittingCancel] = useState(false);
 
+  const [payingDepositId, setPayingDepositId] = useState(null);
+  const [depositMethod, setDepositMethod] = useState('TRANSFER');
+  const [depositTxRef, setDepositTxRef] = useState('');
+  const [submittingDeposit, setSubmittingDeposit] = useState(false);
+
   const isAuthenticated = Boolean(localStorage.getItem('token'));
 
   const fetchMyReservations = useCallback(async () => {
@@ -138,6 +143,38 @@ export default function MyReservationsPage() {
     return !['cancelled', 'checked_out', 'completed'].includes(normalized);
   };
 
+  const handlePayDeposit = async (reservationId) => {
+    if (submittingDeposit) return;
+    setSubmittingDeposit(true);
+    setActionNotice({ type: '', text: '' });
+    try {
+      const res = await reservationApi.payDeposit(reservationId, {
+        method: depositMethod,
+        transaction_ref: depositTxRef.trim() || `DEP-${reservationId}-${Date.now()}`,
+      });
+      const updated = normalizeReservation(res.data);
+      setReservations((prev) =>
+        prev.map((item) => (item.id === reservationId ? { ...item, ...updated } : item))
+      );
+      if (selectedDetail?.id === reservationId) {
+        setSelectedDetail((prev) => ({ ...prev, ...updated }));
+      }
+      setPayingDepositId(null);
+      setDepositTxRef('');
+      setActionNotice({
+        type: 'success',
+        text: `Đã thanh toán tiền cọc cho đơn #${reservationId} thành công.`,
+      });
+    } catch (err) {
+      setActionNotice({
+        type: 'error',
+        text: err.message || 'Không thể thanh toán tiền cọc.',
+      });
+    } finally {
+      setSubmittingDeposit(false);
+    }
+  };
+
   const totalPages = Math.max(1, Math.ceil(reservations.length / PAGE_SIZE));
   const currentPage = Math.min(page, totalPages);
   const pagedReservations = reservations.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
@@ -224,15 +261,53 @@ export default function MyReservationsPage() {
                       onClick={() => (d ? setSelectedDetail(null) : handleViewDetail(item.id))}>
                       {d ? 'Thu gọn' : 'Xem chi tiết'}
                     </button>
+                    {String(item.status).toUpperCase() === 'CONFIRMED' && item.deposit_status === 'UNPAID' && (
+                      <button
+                        type="button"
+                        className="g-btn g-btn-main"
+                        onClick={() => setPayingDepositId(payingDepositId === item.id ? null : item.id)}
+                      >
+                        Thanh toán cọc
+                      </button>
+                    )}
                     {canCancelStatus(item.status) && (
                       <button type="button" className="g-btn g-danger" onClick={() => { setCancelingTarget(item); setCancelReason(''); }}>Hủy đơn</button>
                     )}
                   </div>
+                  {payingDepositId === item.id && (
+                    <div style={{ marginTop: 10, padding: 10, border: '1px solid var(--hotel-border)', borderRadius: 6, display: 'grid', gap: 8 }}>
+                      <strong>Nộp tiền cọc 30% ({Number(item.deposit_required || 0).toLocaleString('vi-VN')} VNĐ)</strong>
+                      <select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)}>
+                        <option value="TRANSFER">Chuyển khoản (TRANSFER)</option>
+                        <option value="CARD">Thẻ (CARD)</option>
+                        <option value="EWALLET">Ví điện tử (EWALLET)</option>
+                      </select>
+                      <input
+                        placeholder="Mã giao dịch tham chiếu (tự sinh nếu để trống)"
+                        value={depositTxRef}
+                        onChange={(e) => setDepositTxRef(e.target.value)}
+                      />
+                      <div className="g-actions">
+                        <button type="button" className="g-btn g-btn-main" disabled={submittingDeposit} onClick={() => handlePayDeposit(item.id)}>
+                          {submittingDeposit ? 'Đang xử lý...' : 'Xác nhận nộp cọc'}
+                        </button>
+                        <button type="button" className="g-btn" onClick={() => setPayingDepositId(null)}>Đóng</button>
+                      </div>
+                    </div>
+                  )}
                   {d && (
                     <dl className="g-detail">
                       <dt>Số khách</dt><dd>{d.guests_count || 1}</dd>
                       {d.guest_names?.length > 0 && <><dt>Khách</dt><dd>{d.guest_names.join(', ')}</dd></>}
                       {d.promo_code && <><dt>Mã giảm giá</dt><dd>{d.promo_code}</dd></>}
+                      {d.deposit_status && (
+                        <>
+                          <dt>Tiền cọc</dt>
+                          <dd>
+                            {Number(d.deposit_paid || 0).toLocaleString('vi-VN')} / {Number(d.deposit_required || 0).toLocaleString('vi-VN')} VNĐ ({d.deposit_status})
+                          </dd>
+                        </>
+                      )}
                       {d.total_amount !== undefined && (
                         <>
                           <dt>Giá phòng</dt>

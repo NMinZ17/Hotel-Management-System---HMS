@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from app.deps import CurrentUser
 from app.errors import conflict, not_found
+from app.services import deposit
 from app.services.booking import (
     ID_LOCK,
     audit,
@@ -368,6 +369,29 @@ def issue_invoice(connection, folio_id: int, user: CurrentUser) -> dict:
             status_val,
         ),
     ).fetchone()
+    deposit_posted = deposit.sync_deposit_payments_to_invoice(
+        connection,
+        invoice_id=invoice_id,
+        reservation_id=header["reservation_id"],
+        recorded_by_employee_id=user.employee_id,
+        next_id_fn=next_id,
+    )
+    if deposit_posted > 0 and totals["gross_total"] > 0:
+        paid_after = min(deposit_posted, totals["gross_total"])
+        new_inv_status = (
+            "PAID"
+            if paid_after >= totals["gross_total"]
+            else ("PARTIAL" if paid_after > 0 else status_val)
+        )
+        if new_inv_status != status_val:
+            created = connection.execute(
+                """
+                UPDATE invoice SET status = %s WHERE invoice_id = %s
+                RETURNING invoice_id, folio_id, invoice_number, subtotal, discount_total,
+                          tax_amount, issued_at, status
+                """,
+                (new_inv_status, invoice_id),
+            ).fetchone()
     audit(
         connection,
         user.user_id,

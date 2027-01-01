@@ -4,7 +4,7 @@ from decimal import Decimal
 
 from app.deps import CurrentUser
 from app.errors import conflict, not_found
-from app.services import billing
+from app.services import billing, deposit
 from app.services.booking import ID_LOCK, audit, next_id, quantize_money
 
 CLEAN_STATUSES = frozenset({"CLEAN", "INSPECTED"})
@@ -186,6 +186,7 @@ def check_in(connection, reservation_id: int, user: CurrentUser) -> dict:
         room_numbers.append(line["room_number"])
 
     billing.sync_discount_item(connection, folio_id, reservation_id)
+    applied_deposit = deposit.apply_deposits_on_checkin(connection, reservation_id)
 
     connection.execute(
         "UPDATE reservation SET status = 'CHECKED_IN' WHERE reservation_id = %s",
@@ -196,7 +197,12 @@ def check_in(connection, reservation_id: int, user: CurrentUser) -> dict:
         user.user_id,
         reservation_id,
         "STAY_CHECKED_IN",
-        {"stay_id": stay_id, "folio_id": folio_id, "rooms": room_numbers},
+        {
+            "stay_id": stay_id,
+            "folio_id": folio_id,
+            "rooms": room_numbers,
+            "applied_deposit": str(applied_deposit),
+        },
     )
     return _fetch_stay_out(connection, stay_id)
 
