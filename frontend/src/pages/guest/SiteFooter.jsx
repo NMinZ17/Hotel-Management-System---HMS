@@ -1,6 +1,7 @@
-import { useRef } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import './guest-ui.css';
+import PolicyTag from '../../components/common/PolicyTag';
 
 function Policy({ title, children }) {
   const ref = useRef(null);
@@ -22,13 +23,14 @@ function Policy({ title, children }) {
 }
 
 export default function SiteFooter() {
+  const [policy, setPolicy] = useState(null);
 
   return (
     <footer className="site-footer">
       <div className="site-footer-inner">
         <div className="footer-top-grid">
           <div className="footer-col">
-            <div className="footer-brand-title">HMS Demo Hotel</div>
+            <div className="footer-brand-title">HMS Hotel</div>
             <ul>
               <li><a href="https://maps.app.goo.gl/A2yJQgCvWc2qQipp6" target="_blank" rel="noopener noreferrer">334 Nguyễn Trãi, Thanh Xuân, Hà Nội</a></li>
               <li>Hotline: <a href="tel:0240000000">024 0000 000</a></li>
@@ -76,35 +78,18 @@ export default function SiteFooter() {
             <ul>
               <li>Nhận phòng: từ 14:00</li>
               <li>Trả phòng: trước 12:00</li>
-              <li>
-                <Policy title="Chính sách hủy đặt phòng">
-                  <ul>
-                    <li>Hủy đơn trong mục Lịch sử đặt phòng.</li>
-                    <li>Miễn phí nếu hủy trước 14:00 ngày hôm trước ngày nhận phòng.</li>
-                  </ul>
-                </Policy>
-              </li>
-              <li>
-                <Policy title="Bảo mật thông tin">
-                  <p>Khách sạn thu thập các thông tin sau:</p>
-                  <ul>
-                    <li>Email đăng nhập và số điện thoại.</li>
-                    <li>Họ tên và thông tin các đơn đặt phòng của bạn.</li>
-                  </ul>
-                  <p>Thông tin chỉ được dùng để quản lý tài khoản, xử lý đặt phòng và liên hệ với bạn khi cần.</p>
-                  <p>Chúng tôi không bán thông tin của bạn cho bên khác.</p>
-                  <p>Muốn chỉnh sửa hoặc yêu cầu xóa thông tin, vui lòng liên hệ info@hmsdemohotel.vn.</p>
-                </Policy>
-              </li>
+              <li><button type="button" className="footer-policy" onClick={() => setPolicy('cancel')}>Chính sách hủy đặt phòng</button></li>
+              <li><button type="button" className="footer-policy" onClick={() => setPolicy('privacy')}>Bảo mật thông tin khách hàng</button></li>
             </ul>
           </div>
         </div>
 
         <div className="footer-bottom-bar">
-          <span>© 2026 HMS Demo Hotel. All rights reserved.</span>
-          <span>Hệ thống quản lý &amp; đặt phòng khách sạn HMS</span>
+          <span>© 2026 HMS Hotel. All rights reserved.</span>
+          <span>Hệ thống đặt phòng khách sạn HMS</span>
         </div>
       </div>
+      {policy && <PolicyTag type={policy} onClose={() => setPolicy(null)} />}
     </footer>
   );
 }

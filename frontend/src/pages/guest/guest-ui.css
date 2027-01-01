@@ -177,3 +177,6 @@ body { background: color-mix(in srgb, var(--hotel-surface) 92%, var(--hotel-text
 
 @media (max-width: 900px) { .rooms-grid { grid-template-columns: repeat(2, 1fr); } }
 @media (max-width: 600px) { .rooms-grid { grid-template-columns: 1fr; } }
+
+.footer-policy { background: none; border: 0; padding: 0; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.footer-policy:hover { color: var(--hotel-gold); }
