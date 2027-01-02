@@ -1,6 +1,13 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { housekeepingApi, maintenanceApi, receptionApi } from '../../lib/api';
+import {
+  buildOperationalNotifications,
+  getNotifStorageKey,
+  loadReadNotifIds,
+  saveReadNotifIds,
+} from '../Admin/common/notificationsHelper';
 import './StaffLayout.css';
 
 const menuItems = [
@@ -43,20 +50,88 @@ export default function StaffLayout() {
   const navigate = useNavigate();
   const location = useLocation();
   const [expanded, setExpanded] = useState(true);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [notifSource, setNotifSource] = useState({
+    reservations: [],
+    hkTasks: [],
+    maintenanceTickets: [],
+  });
+  const notifStorageKey = getNotifStorageKey(user, 'staff');
+  const [readNotifState, setReadNotifState] = useState(() => ({
+    key: notifStorageKey,
+    ids: loadReadNotifIds(notifStorageKey),
+  }));
+  const readNotifIds =
+    readNotifState.key === notifStorageKey
+      ? readNotifState.ids
+      : loadReadNotifIds(notifStorageKey);
   const navRef = useRef(null);
   const userMenuRef = useRef(null);
+  const notifRef = useRef(null);
 
   useEffect(() => {
     const handleClickOutside = (e) => {
       if (userMenuRef.current && !userMenuRef.current.contains(e.target)) {
         setUserMenuOpen(false);
       }
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      receptionApi.searchReservations(),
+      housekeepingApi.list(),
+      maintenanceApi.list(),
+    ]).then(([resvRes, hkRes, mtRes]) => {
+      if (!active) return;
+      setNotifSource({
+        reservations: resvRes.status === 'fulfilled' && Array.isArray(resvRes.value?.data) ? resvRes.value.data : [],
+        hkTasks: hkRes.status === 'fulfilled' && Array.isArray(hkRes.value?.data) ? hkRes.value.data : [],
+        maintenanceTickets: mtRes.status === 'fulfilled' && Array.isArray(mtRes.value?.data) ? mtRes.value.data : [],
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allNotifications = buildOperationalNotifications({
+    reservations: notifSource.reservations,
+    hkTasks: notifSource.hkTasks,
+    maintenanceTickets: notifSource.maintenanceTickets,
+    scope: 'staff',
+  });
+  const unreadNotifications = allNotifications.filter((n) => !readNotifIds.has(n.key));
+  const unreadCount = unreadNotifications.length;
+
+  const markNotifRead = (key) => {
+    setReadNotifState((prev) => {
+      const base = prev.key === notifStorageKey ? prev.ids : loadReadNotifIds(notifStorageKey);
+      const next = new Set(base);
+      next.add(key);
+      saveReadNotifIds(notifStorageKey, next);
+      return { key: notifStorageKey, ids: next };
+    });
+  };
+
+  const markAllNotifsRead = () => {
+    setReadNotifState((prev) => {
+      const base = prev.key === notifStorageKey ? prev.ids : loadReadNotifIds(notifStorageKey);
+      const next = new Set(base);
+      allNotifications.forEach((n) => next.add(n.key));
+      saveReadNotifIds(notifStorageKey, next);
+      return { key: notifStorageKey, ids: next };
+    });
+  };
 
   const handleLogout = () => {
     logout();
@@ -91,9 +166,16 @@ export default function StaffLayout() {
   };
 
   return (
-    <div className={`staff-layout ${expanded ? 'sidebar-open' : ''}`}>
+    <div className={`staff-layout ${expanded ? 'sidebar-open' : ''} ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
+      {mobileMenuOpen && (
+        <div
+          className="staff-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
       <aside
-        className={`staff-sidebar ${expanded ? 'expanded' : ''}`}
+        className={`staff-sidebar ${expanded ? 'expanded' : ''} ${mobileMenuOpen ? 'mobile-open' : ''}`}
         aria-label="Thanh điều hướng nhân viên"
       >
         <div className="staff-brand">
@@ -156,6 +238,7 @@ export default function StaffLayout() {
               end={item.end}
               title={!expanded ? item.label : undefined}
               onMouseEnter={handleItemHover}
+              onClick={() => setMobileMenuOpen(false)}
               className={({ isActive }) =>
                 `staff-nav-link ${isActive ? 'active' : ''}`
               }
@@ -182,12 +265,102 @@ export default function StaffLayout() {
 
       <div className="staff-main">
         <header className="staff-topbar">
-          <div>
-            <strong>{currentMenu?.label || 'Hệ thống nhân viên'}</strong>
-            <span>Quản lý và tra cứu thông tin khách sạn</span>
+          <div className="staff-topbar-left">
+            <button
+              type="button"
+              className="staff-mobile-toggle"
+              aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
+                {mobileMenuOpen ? (
+                  <>
+                    <path d="M18 6 6 18" />
+                    <path d="m6 6 12 12" />
+                  </>
+                ) : (
+                  <>
+                    <path d="M4 6h16" />
+                    <path d="M4 12h16" />
+                    <path d="M4 18h16" />
+                  </>
+                )}
+              </svg>
+            </button>
+            <div className="staff-topbar-title">
+              <strong>{currentMenu?.label || 'Hệ thống nhân viên'}</strong>
+              <span>Quản lý và tra cứu thông tin khách sạn</span>
+            </div>
           </div>
 
-          <div className="staff-account-wrap" ref={userMenuRef}>
+          <div className="staff-topbar-right">
+            <div className="staff-notif-wrap" ref={notifRef}>
+              <button
+                type="button"
+                className="staff-icon-button"
+                aria-label="Thông báo"
+                aria-expanded={notifOpen}
+                onClick={() => setNotifOpen((prev) => !prev)}
+              >
+                <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
+                  <path d="M10 20a2 2 0 0 0 4 0" />
+                </svg>
+                {unreadCount > 0 && (
+                  <span className="staff-notify-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                )}
+              </button>
+
+              {notifOpen && (
+                <div className="staff-notif-dropdown" role="menu">
+                  <div className="staff-notif-head">
+                    <span>Thông báo{unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+                    {unreadCount > 0 && (
+                      <button
+                        type="button"
+                        className="staff-notif-readall"
+                        onClick={markAllNotifsRead}
+                      >
+                        Đánh dấu tất cả đã đọc
+                      </button>
+                    )}
+                  </div>
+                  {unreadNotifications.length === 0 ? (
+                    <div className="staff-notif-empty">Không có thông báo mới</div>
+                  ) : (
+                    unreadNotifications.map((item) => (
+                      <div key={item.key} className="staff-notif-row">
+                        <button
+                          type="button"
+                          className="staff-notif-item"
+                          onClick={() => {
+                            markNotifRead(item.key);
+                            navigate(item.target);
+                            setNotifOpen(false);
+                          }}
+                        >
+                          <strong>{item.title}</strong>
+                          <span>{item.sub}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="staff-notif-mark"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markNotifRead(item.key);
+                          }}
+                        >
+                          Đã đọc
+                        </button>
+                      </div>
+                    ))
+                  )}
+                </div>
+              )}
+            </div>
+
+            <div className="staff-account-wrap" ref={userMenuRef}>
             <button
               type="button"
               className="staff-account-btn"
@@ -239,6 +412,7 @@ export default function StaffLayout() {
                 )}
               </div>
             )}
+          </div>
           </div>
         </header>
 

@@ -4,11 +4,18 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import {
   guestApi,
   housekeepingApi,
+  maintenanceApi,
   receptionApi,
   reportApi,
   roomApi,
 } from '../../lib/api.js';
 import DashboardR06Section from './common/DashboardR06Section.jsx';
+import {
+  buildOperationalNotifications,
+  getNotifStorageKey,
+  loadReadNotifIds,
+  saveReadNotifIds,
+} from './common/notificationsHelper.js';
 import { formatMoneyVnd, getDefaultReportPeriod } from './common/reportContracts.js';
 import './AdminLayout.css';
 
@@ -38,6 +45,8 @@ const iconPaths = {
   chart: <><path d="M3 3v18h18"/><path d="m8 15 4-4 4 3 5-7"/></>,
   settings: <><circle cx="12" cy="12" r="3"/><path d="m19.4 15 .1.1 1.4 1.1-1.4 2.4-1.7-.7a8 8 0 0 1-1.7 1l-.3 1.8h-2.8l-.3-1.8a8 8 0 0 1-1.7-1l-1.7.7-1.4-2.4 1.4-1.1a8 8 0 0 1 0-2l-1.4-1.1 1.4-2.4 1.7.7a8 8 0 0 1 1.7-1l.3-1.8h2.8l.3 1.8a8 8 0 0 1 1.7 1l1.7-.7 1.4 2.4-1.4 1.1a8 8 0 0 1 0 2Z"/></>,
   panel: <><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></>,
+  menu: <><path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/></>,
+  close: <><path d="M18 6 6 18"/><path d="m6 6 12 12"/></>,
   search: <><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></>,
   bell: <><path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z"/><path d="M10 20a2 2 0 0 0 4 0"/></>,
   chevron: <><path d="m6 9 6 6 6-6"/></>,
@@ -673,12 +682,28 @@ export default function AdminLayout({
   const { user, isAuthenticated, logout } = useAuth();
   const navigate = useNavigate();
   const [expanded, setExpanded] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [hoverIndicator, setHoverIndicator] = useState({ top: 0, height: 45, opacity: 0 });
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState('');
-  const [searchSource, setSearchSource] = useState({ rooms: [], reservations: [], guests: [], hkTasks: [] });
+  const [searchSource, setSearchSource] = useState({
+    rooms: [],
+    reservations: [],
+    guests: [],
+    hkTasks: [],
+    maintenanceTickets: [],
+  });
+  const notifStorageKey = getNotifStorageKey(user, 'admin');
+  const [readNotifState, setReadNotifState] = useState(() => ({
+    key: notifStorageKey,
+    ids: loadReadNotifIds(notifStorageKey),
+  }));
+  const readNotifIds =
+    readNotifState.key === notifStorageKey
+      ? readNotifState.ids
+      : loadReadNotifIds(notifStorageKey);
   const navRef = useRef(null);
   const userMenuRef = useRef(null);
   const notifRef = useRef(null);
@@ -707,13 +732,15 @@ export default function AdminLayout({
       receptionApi.searchReservations(),
       guestApi.list(),
       housekeepingApi.list(),
-    ]).then(([roomRes, resvRes, guestRes, hkRes]) => {
+      maintenanceApi.list(),
+    ]).then(([roomRes, resvRes, guestRes, hkRes, mtRes]) => {
       if (!active) return;
       setSearchSource({
         rooms: roomRes.status === 'fulfilled' && Array.isArray(roomRes.value?.data) ? roomRes.value.data : [],
         reservations: resvRes.status === 'fulfilled' && Array.isArray(resvRes.value?.data) ? resvRes.value.data : [],
         guests: guestRes.status === 'fulfilled' && Array.isArray(guestRes.value?.data) ? guestRes.value.data : [],
         hkTasks: hkRes.status === 'fulfilled' && Array.isArray(hkRes.value?.data) ? hkRes.value.data : [],
+        maintenanceTickets: mtRes.status === 'fulfilled' && Array.isArray(mtRes.value?.data) ? mtRes.value.data : [],
       });
     });
     return () => {
@@ -771,26 +798,34 @@ export default function AdminLayout({
       ].slice(0, 8)
     : [];
 
-  const notifications = [
-    ...searchSource.reservations
-      .filter((r) => r.status === 'PENDING')
-      .slice(0, 4)
-      .map((r) => ({
-        key: `notif-res-${r.reservation_id}`,
-        title: `Đơn đặt phòng #${r.reservation_id} chờ xác nhận`,
-        sub: `${r.guest_name || 'Khách'} · Phòng ${r.room_number || '--'}`,
-        target: 'bookings',
-      })),
-    ...searchSource.hkTasks
-      .filter((t) => t.status === 'PENDING')
-      .slice(0, 4)
-      .map((t) => ({
-        key: `notif-hk-${t.task_id}`,
-        title: `Yêu cầu buồng phòng #${t.task_id}`,
-        sub: `Phòng ${t.room_number || t.room_id || '--'} đang chờ dọn`,
-        target: 'housekeeping',
-      })),
-  ];
+  const allNotifications = buildOperationalNotifications({
+    reservations: searchSource.reservations,
+    hkTasks: searchSource.hkTasks,
+    maintenanceTickets: searchSource.maintenanceTickets,
+    scope: 'admin',
+  });
+  const unreadNotifications = allNotifications.filter((n) => !readNotifIds.has(n.key));
+  const unreadCount = unreadNotifications.length;
+
+  const markNotifRead = (key) => {
+    setReadNotifState((prev) => {
+      const base = prev.key === notifStorageKey ? prev.ids : loadReadNotifIds(notifStorageKey);
+      const next = new Set(base);
+      next.add(key);
+      saveReadNotifIds(notifStorageKey, next);
+      return { key: notifStorageKey, ids: next };
+    });
+  };
+
+  const markAllNotifsRead = () => {
+    setReadNotifState((prev) => {
+      const base = prev.key === notifStorageKey ? prev.ids : loadReadNotifIds(notifStorageKey);
+      const next = new Set(base);
+      allNotifications.forEach((n) => next.add(n.key));
+      saveReadNotifIds(notifStorageKey, next);
+      return { key: notifStorageKey, ids: next };
+    });
+  };
 
   const displayName = user?.full_name || user?.email || 'Tài khoản';
   const roleText = user?.role || (Array.isArray(user?.roles) ? user.roles[0] : '') || 'Chưa đăng nhập';
@@ -821,9 +856,16 @@ export default function AdminLayout({
   };
 
   return (
-    <div className={`admin-layout ${expanded ? 'sidebar-open' : ''}`}>
+    <div className={`admin-layout ${expanded ? 'sidebar-open' : ''} ${mobileMenuOpen ? 'mobile-menu-open' : ''}`}>
+      {mobileMenuOpen && (
+        <div
+          className="admin-mobile-backdrop"
+          aria-hidden="true"
+          onClick={() => setMobileMenuOpen(false)}
+        />
+      )}
       <aside
-        className={`admin-sidebar ${expanded ? 'expanded' : 'collapsed'}`}
+        className={`admin-sidebar ${expanded ? 'expanded' : 'collapsed'} ${mobileMenuOpen ? 'mobile-open' : ''}`}
         aria-label="Thanh điều hướng"
       >
         <div className="admin-brand">
@@ -874,7 +916,10 @@ export default function AdminLayout({
               className={`admin-nav-item ${activePage === item.id ? 'active' : ''}`}
               aria-current={activePage === item.id ? 'page' : undefined}
               onMouseEnter={handleItemHover}
-              onClick={() => onNavigate?.(item.id)}
+              onClick={() => {
+                onNavigate?.(item.id);
+                setMobileMenuOpen(false);
+              }}
               title={!expanded ? item.label : undefined}
             >
               <span className="admin-nav-icon">
@@ -909,8 +954,19 @@ export default function AdminLayout({
 
       <div className="admin-main">
         <header className="admin-topbar">
-          <div className="admin-breadcrumb">
-            {activeItem?.label || 'Quản trị'}
+          <div className="admin-topbar-left">
+            <button
+              type="button"
+              className="admin-mobile-toggle"
+              aria-label={mobileMenuOpen ? 'Đóng menu' : 'Mở menu'}
+              aria-expanded={mobileMenuOpen}
+              onClick={() => setMobileMenuOpen((prev) => !prev)}
+            >
+              <Icon name={mobileMenuOpen ? 'close' : 'menu'} size={20} />
+            </button>
+            <div className="admin-breadcrumb">
+              {activeItem?.label || 'Quản trị'}
+            </div>
           </div>
 
           <div className="admin-topbar-right">
@@ -975,31 +1031,54 @@ export default function AdminLayout({
                 onClick={() => setNotifOpen((prev) => !prev)}
               >
                 <Icon name="bell" size={19} />
-                {notifications.length > 0 && <span className="admin-notify-dot" />}
+                {unreadCount > 0 && (
+                  <span className="admin-notify-badge">{unreadCount > 9 ? '9+' : unreadCount}</span>
+                )}
               </button>
 
               {notifOpen && (
                 <div className="admin-notif-dropdown" role="menu">
                   <div className="admin-notif-head">
-                    <span>Thông báo</span>
-                    <span>{notifications.length}</span>
-                  </div>
-                  {notifications.length === 0 ? (
-                    <div className="admin-search-empty">Chưa có thông báo mới</div>
-                  ) : (
-                    notifications.map((item) => (
+                    <span>Thông báo{unreadCount > 0 ? ` (${unreadCount})` : ''}</span>
+                    {unreadCount > 0 && (
                       <button
-                        key={item.key}
                         type="button"
-                        className="admin-notif-item"
-                        onClick={() => {
-                          onNavigate?.(item.target);
-                          setNotifOpen(false);
-                        }}
+                        className="admin-notif-readall"
+                        onClick={markAllNotifsRead}
                       >
-                        <strong>{item.title}</strong>
-                        <span>{item.sub}</span>
+                        Đánh dấu tất cả đã đọc
                       </button>
+                    )}
+                  </div>
+                  {unreadNotifications.length === 0 ? (
+                    <div className="admin-search-empty">Không có thông báo mới</div>
+                  ) : (
+                    unreadNotifications.map((item) => (
+                      <div key={item.key} className="admin-notif-row">
+                        <button
+                          type="button"
+                          className="admin-notif-item"
+                          onClick={() => {
+                            markNotifRead(item.key);
+                            onNavigate?.(item.target);
+                            setNotifOpen(false);
+                          }}
+                        >
+                          <strong>{item.title}</strong>
+                          <span>{item.sub}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="admin-notif-mark"
+                          title="Đánh dấu đã đọc"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            markNotifRead(item.key);
+                          }}
+                        >
+                          Đã đọc
+                        </button>
+                      </div>
                     ))
                   )}
                 </div>

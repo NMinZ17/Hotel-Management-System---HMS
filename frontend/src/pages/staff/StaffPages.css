@@ -915,3 +915,64 @@
 }
 
 /* HMS-W4-THU: service orders, housekeeping, maintenance & room status styles */
+
+/* ===== MOBILE & TABLET RESPONSIVE ENHANCEMENTS ===== */
+
+@media (max-width: 900px) {
+  .staff-stats,
+  .staff-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 12px;
+  }
+
+  .staff-toolbar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+
+  .staff-tabs {
+    flex-wrap: nowrap !important;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 4px;
+    max-width: 100%;
+  }
+
+  .staff-tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  .staff-search-input,
+  .staff-toolbar input,
+  .staff-toolbar select {
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  .staff-table-wrapper {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .staff-form-field {
+    min-width: 0;
+    flex: 1 1 100%;
+  }
+}
+
+@media (max-width: 560px) {
+  .staff-stats,
+  .staff-kpi-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
+  }
+
+  .staff-page-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+}

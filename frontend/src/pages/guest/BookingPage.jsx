@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { roomApi, reservationApi } from '../../lib/api';
 import { roomImage } from '../../lib/roomImages';
 import './guest-ui.css';
+import { depositOf, DEPOSIT_PERCENT, FREE_CANCEL_DAYS } from '../../lib/deposit';
 import { fetchAllRooms } from '../../lib/fetchAllRooms';
 
 function diffDays(checkIn, checkOut) {
@@ -285,6 +286,7 @@ export default function BookingPage() {
       {/* 1. Form tìm phòng */}
       <form
         onSubmit={handleSearch}
+        data-aos="fade-up"
         style={{
           display: 'grid',
           gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
@@ -299,7 +301,7 @@ export default function BookingPage() {
       >
         <div>
           <label htmlFor="check_in" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: 'var(--hotel-text)' }}>
-            Ngày nhận phòng <span style={{ color: '#dc2626' }}>*</span>
+            Ngày nhận phòng
           </label>
           <input
             id="check_in"
@@ -318,7 +320,7 @@ export default function BookingPage() {
 
         <div>
           <label htmlFor="check_out" style={{ display: 'block', marginBottom: 6, fontWeight: 600, fontSize: 13, color: 'var(--hotel-text)' }}>
-            Ngày trả phòng <span style={{ color: '#dc2626' }}>*</span>
+            Ngày trả phòng
           </label>
           <input
             id="check_out"
@@ -470,14 +472,16 @@ export default function BookingPage() {
 
       {!loadingRooms && availabilityItems.length > 0 && (
         <section className="g-section">
-          <h2>Loại phòng còn trống ({availabilityItems.length})</h2>
+          <h2 style={{ fontFamily: 'var(--font-serif)' }}>
+            Loại phòng còn trống ({availabilityItems.length})
+            </h2>
           <div className="g-grid">
             {availabilityItems.map((item) => {
               const type = item.room_type || {};
               const nightly = item.nightly_price ?? type.base_price;
               const picked = bookingLines.filter((l) => l.room_type_id === type.room_type_id).length;
               return (
-                <article key={type.room_type_id} className="g-card">
+                <article key={type.room_type_id} className="g-card" data-aos="fade-up" data-aos-delay={(item.room_type_id % 3) * 100}>
                   <img className="g-photo" src={roomImage(type)} alt={type.name} />
                   <div className="g-body">
                     <h3>{type.name}</h3>
@@ -580,12 +584,15 @@ export default function BookingPage() {
               <span>{estimatedSubtotal.toLocaleString('vi-VN')} VNĐ</span>
             </div>
             <div className="g-line">
-              <span>Tiền cọc tối thiểu (30%)</span>
-              <strong>{estimatedDeposit.toLocaleString('vi-VN')} VNĐ</strong>
+              <strong>Cọc trước {DEPOSIT_PERCENT}%</strong>
+              <strong>{depositOf(estimatedSubtotal).toLocaleString('vi-VN')} VNĐ</strong>
             </div>
             {discountCode.trim() && (
-              <small className="g-muted">Số tiền cọc chính thức (30%) sẽ tự động trừ theo mã giảm giá khi tạo đơn.</small>
+              <small className="g-muted">Số tiền cọc chính thức ({DEPOSIT_PERCENT}%) sẽ tự động trừ theo mã giảm giá khi tạo đơn.</small>
             )}
+            <small className="g-muted">
+              Hủy khi còn dưới {FREE_CANCEL_DAYS} ngày trước ngày nhận phòng sẽ không được hoàn cọc.
+            </small>
             <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
             <button type="submit" className="g-btn g-btn-main" disabled={submittingBooking}>
               {submittingBooking ? 'Đang gửi...' : `Xác nhận đặt ${bookingLines.length} phòng`}
@@ -612,7 +619,7 @@ export default function BookingPage() {
               const imgSrc = roomImage(room.room_type);
               const priceText = Number(room.room_type?.base_price || 0).toLocaleString('vi-VN');
               return (
-                <article key={room.room_id} className="room-card">
+                <article key={room.room_id} className="room-card" data-aos="fade-up" data-aos-delay={(idx % 3) * 100}>
                   <div className="room-card-image-wrap">
                     <img src={imgSrc} alt={`Phòng ${room.room_number}`} />
                   </div>

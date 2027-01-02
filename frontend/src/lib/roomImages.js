@@ -9,8 +9,8 @@ export function roomImage(roomType) {
 }
 const EXTRA_IMAGES = {
   1: ['/images/room/standard-2.jpg', '/images/room/standard-3.jpg', '/images/room/standard-4.jpg', '/images/room/standard-5.jpg'],
-  2: ['/images/room/deluxe-2.png', '/images/room/deluxe-3.jpg', '/images/room/deluxe-4.jpg', '/images/room/deluxe-5.jpg'],
-  3: ['/images/room/suite.jpg', '/images/room/suite-2.jpg', '/images/room/suite-3.jpg', '/images/room/suite-4.jpg'],
+  2: ['/images/room/deluxe-2.jpg', '/images/room/deluxe-3.jpg', '/images/room/deluxe-4.jpg', '/images/room/deluxe-5.jpg'],
+  3: ['/images/room/suite-1.jpg', '/images/room/suite-2.jpg', '/images/room/suite-3.jpg', '/images/room/suite-4.jpg'],
 };
 
 export function roomGallery(roomType) {

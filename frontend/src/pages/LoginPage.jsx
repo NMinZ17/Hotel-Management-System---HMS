@@ -44,7 +44,7 @@ export default function LoginPage() {
           setOtpRequired(res.data.otp_required || import.meta.env.DEV);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -171,7 +171,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
-    authApi.logout().catch(() => {});
+    authApi.logout().catch(() => { });
     logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');

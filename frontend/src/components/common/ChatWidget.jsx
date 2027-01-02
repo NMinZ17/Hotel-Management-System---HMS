@@ -5,27 +5,114 @@ import './ChatWidget.css';
 
 const ROLE_LABELS = {
   PUBLIC: 'Khách vãng lai',
-  GUEST: 'Khách hàng (GUEST)',
-  STAFF: 'Nhân viên (STAFF)',
-  RECEPTION: 'Lễ tân (RECEPTION)',
-  BILLING: 'Kế toán (BILLING)',
-  ADMIN: 'Quản trị viên (ADMIN)',
-};
-
-const MODE_LABELS = {
-  gemini: 'Gemini AI · Dữ liệu HMS xác thực',
-  grounded_fallback: 'Dữ liệu HMS trực tiếp',
-  guard: 'Kiểm soát quyền & an toàn HMS',
+  GUEST: 'Khách hàng',
+  STAFF: 'Nhân viên',
+  RECEPTION: 'Lễ tân',
+  BILLING: 'Kế toán',
+  ADMIN: 'Quản trị viên',
 };
 
 const DEFAULT_WELCOME = {
   id: 'welcome',
   role: 'assistant',
   content:
-    'Xin chào! Mình là Trợ lý HMS. Mình tra cứu trực tiếp dữ liệu phòng trống, giá phòng, dịch vụ, chính sách đặt cọc/hủy phòng, cũng như đơn đặt phòng/folio cá nhân và báo cáo quản trị theo đúng quyền tài khoản của bạn.',
+    'Xin chào! Mình là **Trợ lý HMS Hotel**.\nMình hỗ trợ tra cứu phòng trống, bảng giá, dịch vụ, chính sách đặt cọc/hủy phòng, cũng như đơn đặt phòng, folio cá nhân và thống kê khách sạn theo đúng quyền tài khoản của bạn.',
   mode: 'grounded_fallback',
-  sources: [{ type: 'policy', name: 'Hệ thống HMS', reference: 'Dữ liệu thực & RBAC' }],
+  sources: [{ type: 'policy', name: 'Hệ thống HMS', reference: 'Dữ liệu thực & phân quyền' }],
 };
+
+/** Render simple **bold** spans & bullet lines safely via React elements (zero innerHTML). */
+function renderInlineBold(text, keyPrefix) {
+  const parts = String(text || '').split(/(\*\*[^*]+\*\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return <strong key={`${keyPrefix}-b-${idx}`}>{part.slice(2, -2)}</strong>;
+    }
+    return <span key={`${keyPrefix}-t-${idx}`}>{part}</span>;
+  });
+}
+
+function FormattedMessage({ content }) {
+  const lines = String(content || '')
+    .split('\n')
+    .map((line) => line.trimEnd());
+
+  return (
+    <>
+      {lines.map((line, idx) => {
+        const trimmed = line.trim();
+        if (!trimmed) {
+          return <div key={`sp-${idx}`} style={{ height: 6 }} />;
+        }
+        const bulletMatch = trimmed.match(/^(?:•|-|\*)\s+(.*)$/);
+        if (bulletMatch) {
+          return (
+            <div key={`li-${idx}`} className="hms-chat-bubble-bullet">
+              <span className="hms-chat-bubble-bullet-dot" aria-hidden="true">•</span>
+              <span>{renderInlineBold(bulletMatch[1], `li-${idx}`)}</span>
+            </div>
+          );
+        }
+        return (
+          <p key={`p-${idx}`} className="hms-chat-bubble-line">
+            {renderInlineBold(trimmed, `p-${idx}`)}
+          </p>
+        );
+      })}
+    </>
+  );
+}
+
+function SparkleIcon({ size = 16 }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+      <path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2L12 2zm7 14l1 3 3 1-3 1-1 3-1-3-3-1 3-1 1-3z" />
+    </svg>
+  );
+}
+
+function SendIcon() {
+  return (
+    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M22 2L11 13" />
+      <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+    </svg>
+  );
+}
+
+function RefreshIcon() {
+  return (
+    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+      <path d="M3 3v5h5" />
+    </svg>
+  );
+}
+
+function CloseIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
+      <path d="M18 6L6 18M6 6l12 12" />
+    </svg>
+  );
+}
+
+function SourceIcon({ isGuard }) {
+  if (isGuard) {
+    return (
+      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <ellipse cx="12" cy="5" rx="8" ry="3" />
+      <path d="M4 5v6c0 1.66 3.58 3 8 3s8-1.34 8-3V5" />
+      <path d="M4 11v6c0 1.66 3.58 3 8 3s8-1.34 8-3v-6" />
+    </svg>
+  );
+}
 
 export default function ChatWidget() {
   const { token, user } = useAuth();
@@ -34,8 +121,6 @@ export default function ChatWidget() {
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState([DEFAULT_WELCOME]);
   const [status, setStatus] = useState({
-    gemini_configured: false,
-    gemini_model: 'gemini-2.5-flash',
     role_scope: 'PUBLIC',
     suggestions: [
       'Bảng giá các loại phòng hiện có?',
@@ -56,12 +141,11 @@ export default function ChatWidget() {
         if (!active || !res?.data) return;
         setStatus((prev) => ({
           ...prev,
-          gemini_configured: Boolean(res.data.gemini_configured),
-          gemini_model: res.data.gemini_model || prev.gemini_model,
           role_scope: res.data.role_scope || 'PUBLIC',
-          suggestions: Array.isArray(res.data.suggestions) && res.data.suggestions.length > 0
-            ? res.data.suggestions
-            : prev.suggestions,
+          suggestions:
+            Array.isArray(res.data.suggestions) && res.data.suggestions.length > 0
+              ? res.data.suggestions
+              : prev.suggestions,
         }));
       })
       .catch(() => {});
@@ -111,9 +195,10 @@ export default function ChatWidget() {
         setStatus((prev) => ({
           ...prev,
           role_scope: data.role_scope || prev.role_scope,
-          suggestions: Array.isArray(data.suggestions) && data.suggestions.length > 0
-            ? data.suggestions
-            : prev.suggestions,
+          suggestions:
+            Array.isArray(data.suggestions) && data.suggestions.length > 0
+              ? data.suggestions
+              : prev.suggestions,
         }));
       }
     } catch (err) {
@@ -147,24 +232,35 @@ export default function ChatWidget() {
     <>
       <button
         type="button"
-        className="hms-chat-fab"
+        className={`hms-chat-fab ${open ? 'hms-chat-fab--open' : ''}`}
         onClick={() => setOpen((prev) => !prev)}
         aria-expanded={open}
         aria-label={open ? 'Đóng Trợ lý HMS' : 'Mở Trợ lý HMS'}
       >
-        <span className="hms-chat-fab-dot" aria-hidden="true" />
-        <span>{open ? 'Đóng trợ lý' : 'Trợ lý HMS'}</span>
+        {open ? (
+          <CloseIcon />
+        ) : (
+          <>
+            <span className="hms-chat-fab-icon" aria-hidden="true">
+              <SparkleIcon size={15} />
+            </span>
+            <span>Trợ lý HMS</span>
+          </>
+        )}
       </button>
 
       {open && (
         <aside className="hms-chat-panel" role="dialog" aria-label="Trợ lý Chatbot HMS">
           <header className="hms-chat-header">
-            <div className="hms-chat-title-wrap">
-              <h2 className="hms-chat-title">Trợ lý AI · HMS Hotel</h2>
-              <div className="hms-chat-badges">
-                <span className="hms-chat-badge">Quyền: {roleLabel}</span>
-                <span className="hms-chat-badge hms-chat-badge--engine">
-                  {status.gemini_configured ? `Gemini (${status.gemini_model})` : 'Dữ liệu HMS trực tiếp'}
+            <div className="hms-chat-brand">
+              <div className="hms-chat-avatar" aria-hidden="true">
+                <SparkleIcon size={19} />
+              </div>
+              <div className="hms-chat-title-wrap">
+                <h2 className="hms-chat-title">Trợ lý HMS Concierge</h2>
+                <span className="hms-chat-subtitle">
+                  <span className="hms-chat-status-dot" aria-hidden="true" />
+                  Trực tuyến · {roleLabel}
                 </span>
               </div>
             </div>
@@ -173,71 +269,79 @@ export default function ChatWidget() {
                 type="button"
                 className="hms-chat-icon-btn"
                 onClick={handleReset}
-                title="Làm mới cuộc trò chuyện"
+                title="Bắt đầu hội thoại mới"
+                aria-label="Bắt đầu hội thoại mới"
               >
-                Mới
+                <RefreshIcon />
               </button>
               <button
                 type="button"
                 className="hms-chat-icon-btn"
                 onClick={() => setOpen(false)}
+                title="Đóng"
                 aria-label="Đóng"
               >
-                ✕
+                <CloseIcon />
               </button>
             </div>
           </header>
 
           <div className="hms-chat-messages" aria-live="polite">
-            {messages.map((msg) => (
-              <div
-                key={msg.id}
-                className={`hms-chat-msg hms-chat-msg--${msg.role} ${
-                  msg.mode === 'guard' ? 'hms-chat-msg--guard' : ''
-                }`}
-              >
-                <div className="hms-chat-bubble">{msg.content}</div>
-                {msg.role === 'assistant' && (
-                  <div className="hms-chat-meta">
-                    {msg.mode && (
-                      <span className="hms-chat-mode-tag">
-                        {MODE_LABELS[msg.mode] || msg.mode}
-                      </span>
-                    )}
-                    {Array.isArray(msg.sources) && msg.sources.length > 0 && (
-                      <div className="hms-chat-sources">
-                        {msg.sources.map((src, idx) => (
-                          <span key={`${msg.id}-src-${idx}`} className="hms-chat-source-chip">
-                            Nguồn: {src.name} ({src.reference})
-                          </span>
-                        ))}
-                      </div>
-                    )}
+            {messages.map((msg) => {
+              const isGuard = msg.mode === 'guard';
+              return (
+                <div
+                  key={msg.id}
+                  className={`hms-chat-msg hms-chat-msg--${msg.role} ${
+                    isGuard ? 'hms-chat-msg--guard' : ''
+                  }`}
+                >
+                  <div className="hms-chat-bubble">
+                    <FormattedMessage content={msg.content} />
                   </div>
-                )}
-              </div>
-            ))}
+                  {msg.role === 'assistant' && Array.isArray(msg.sources) && msg.sources.length > 0 && (
+                    <div className="hms-chat-sources">
+                      {msg.sources.map((src, idx) => (
+                        <span key={`${msg.id}-src-${idx}`} className="hms-chat-source-chip">
+                          <SourceIcon isGuard={isGuard} />
+                          <span>
+                            {src.name} · {src.reference}
+                          </span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
             {loading && (
               <div className="hms-chat-msg hms-chat-msg--assistant">
-                <div className="hms-chat-bubble">Đang tra cứu dữ liệu HMS...</div>
+                <div className="hms-chat-bubble hms-chat-typing" aria-label="Đang trả lời">
+                  <span />
+                  <span />
+                  <span />
+                </div>
               </div>
             )}
             <div ref={endRef} />
           </div>
 
           {status.suggestions.length > 0 && (
-            <div className="hms-chat-suggestions" aria-label="Câu hỏi gợi ý">
-              {status.suggestions.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  className="hms-chat-suggestion-btn"
-                  disabled={loading}
-                  onClick={() => sendQuestion(q)}
-                >
-                  {q}
-                </button>
-              ))}
+            <div className="hms-chat-suggestions-wrap" aria-label="Câu hỏi gợi ý">
+              <div className="hms-chat-suggestions-label">Gợi ý nhanh</div>
+              <div className="hms-chat-suggestions">
+                {status.suggestions.map((q) => (
+                  <button
+                    key={q}
+                    type="button"
+                    className="hms-chat-suggestion-btn"
+                    disabled={loading}
+                    onClick={() => sendQuestion(q)}
+                  >
+                    {q}
+                  </button>
+                ))}
+              </div>
             </div>
           )}
 
@@ -256,8 +360,10 @@ export default function ChatWidget() {
               type="submit"
               className="hms-chat-send"
               disabled={loading || !input.trim()}
+              aria-label="Gửi câu hỏi"
+              title="Gửi"
             >
-              Gửi
+              <SendIcon />
             </button>
           </form>
         </aside>

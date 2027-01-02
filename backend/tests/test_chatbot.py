@@ -101,7 +101,7 @@ class ChatbotSecurityAndGeminiUnitTests(unittest.TestCase):
             database_url=UNAVAILABLE,
             auth_secret=SECRET,
             gemini_api_key=FAKE_GEMINI_KEY,
-            gemini_model="gemini-2.5-flash",
+            gemini_model="gemini-3.5-flash-lite",
         )
         draft = chatbot_service.GroundedDraft(
             intent="PUBLIC_ROOMS_AND_PRICES",

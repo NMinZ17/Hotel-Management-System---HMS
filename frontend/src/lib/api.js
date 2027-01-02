@@ -117,6 +117,8 @@ export const authApi = {
   logout: () => apiClient.post('/api/auth/logout'),
   getMe: () => apiClient.get('/api/auth/me'),
   updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
+  verifyOtp: (payload) => apiClient.post('/api/auth/verify-otp', payload),
+  resendOtp: (payload) => apiClient.post('/api/auth/resend-otp', payload),
 };
 
 // 2. API Phòng, Loại phòng, Tiện nghi & Tìm phòng trống
@@ -167,6 +169,8 @@ export const reservationApi = {
   cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
   checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
   payDeposit: (id, payload) => apiClient.post(`/api/reservations/${id}/deposit`, payload),
+  confirmDeposit: (reservationId, depositId) =>
+    apiClient.post(`/api/reservations/${reservationId}/deposits/${depositId}/confirm`),
 };
 
 // 4. API Lưu trú, Folio, Hóa đơn & Thanh toán (Tuần 3)

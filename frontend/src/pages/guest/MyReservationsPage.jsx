@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { reservationApi } from '../../lib/api';
 import { roomImage } from '../../lib/roomImages';
 import './guest-ui.css';
+import { depositOf, isLateCancel, qrUrl } from '../../lib/deposit';
 
 const PAGE_SIZE = 10;
 
@@ -324,6 +325,22 @@ export default function MyReservationsPage() {
                       {d.special_requests && <><dt>Ghi chú</dt><dd>{d.special_requests}</dd></>}
                     </dl>
                   )}
+                  {d &&
+                    key === 'CONFIRMED' &&
+                    d.total_amount > 0 &&
+                    ['UNPAID', 'PARTIAL', 'PENDING'].includes(
+                      String(d.deposit_status || 'UNPAID').toUpperCase()
+                    ) && (
+                    <div>
+                      <p>
+                        Tiền cọc: <strong>{depositOf(d.total_amount).toLocaleString('vi-VN')} VNĐ</strong>.
+                        {String(d.deposit_status || '').toUpperCase() === 'PENDING'
+                          ? ' Khoản cọc đang chờ lễ tân xác nhận.'
+                          : ' Nếu đã chuyển, vui lòng chờ lễ tân xác nhận.'}
+                      </p>
+                      <img src={qrUrl(d.total_amount, item.id)} alt="Mã QR chuyển khoản tiền cọc" width="220" />
+                    </div>
+                  )}
                 </div>
               </article>
             );
@@ -353,6 +370,11 @@ export default function MyReservationsPage() {
             Xác nhận hủy đơn đặt phòng #{cancelingTarget.id}
           </h3>
           <form onSubmit={handleConfirmCancel}>
+            {isLateCancel(cancelingTarget.check_in) && (
+              <p role="alert" style={{ color: '#c62828', fontWeight: 600 }}>
+                Đơn đã sát ngày nhận phòng. Nếu bạn đã đặt cọc, tiền cọc sẽ không được hoàn.
+              </p>
+            )}
             <div style={{ marginBottom: 12 }}>
               <label htmlFor="cancel_reason" style={{ display: 'block', marginBottom: 4, fontWeight: 600 }}>
                 Lý do hủy phòng (tùy chọn)

@@ -11,6 +11,23 @@ const BOOKING_STATUS = {
   CANCELLED: { label: 'Đã hủy', tone: 'danger' },
 };
 
+const DEPOSIT_STATUS = {
+  UNPAID: { label: 'Chưa cọc', tone: 'neutral' },
+  PENDING: { label: 'Chờ duyệt cọc', tone: 'warning' },
+  PARTIAL: { label: 'Cọc một phần', tone: 'info' },
+  PAID: { label: 'Đã cọc', tone: 'success' },
+  APPLIED: { label: 'Đã khấu trừ', tone: 'info' },
+  REFUNDED: { label: 'Đã hoàn cọc', tone: 'neutral' },
+  FORFEITED: { label: 'Mất cọc', tone: 'danger' },
+};
+
+const DEPOSIT_METHOD_LABELS = {
+  CASH: 'Tiền mặt',
+  CARD: 'Thẻ',
+  TRANSFER: 'Chuyển khoản',
+  EWALLET: 'Ví điện tử',
+};
+
 const TABS = [
   { id: 'ALL', label: 'Tất cả' },
   { id: 'PENDING', label: 'Chờ xác nhận' },
@@ -27,6 +44,7 @@ export default function BookingsPage() {
   const [search, setSearch] = useState('');
   const [banner, setBanner] = useState({ type: '', text: '' });
   const [busyId, setBusyId] = useState(null);
+  const [busyDepositId, setBusyDepositId] = useState(null);
   const [detail, setDetail] = useState(null);
 
   const loadBookings = useCallback(async () => {
@@ -113,6 +131,36 @@ export default function BookingsPage() {
     }
   };
 
+  const handleConfirmDeposit = async (reservationId, deposit) => {
+    const depId = deposit.deposit_id;
+    const methodLabel = DEPOSIT_METHOD_LABELS[deposit.method] || deposit.method || '';
+    const refText = deposit.transaction_ref ? `\nMã giao dịch: ${deposit.transaction_ref}` : '';
+    const ok = window.confirm(
+      `Xác nhận đã nhận tiền cọc cho đơn #${reservationId}?\nSố tiền: ${money(Number(deposit.amount ?? 0))} (${methodLabel})${refText}`
+    );
+    if (!ok) return;
+
+    setBusyDepositId(depId);
+    try {
+      const res = await reservationApi.confirmDeposit(reservationId, depId);
+      setBanner({
+        type: 'info',
+        text: `Đã xác nhận khoản đặt cọc #${depId} (${money(Number(deposit.amount ?? 0))}) cho đơn #${reservationId}.`,
+      });
+      await loadBookings();
+      if (detail?.reservation_id === reservationId) {
+        setDetail(res?.data || null);
+      }
+    } catch (err) {
+      setBanner({
+        type: 'error',
+        text: err?.message || `Không thể xác nhận khoản cọc #${depId}.`,
+      });
+    } finally {
+      setBusyDepositId(null);
+    }
+  };
+
   return (
     <div className="crud-page">
       <PageHead
@@ -179,6 +227,7 @@ export default function BookingsPage() {
                 <th scope="col">Nhận phòng</th>
                 <th scope="col">Trả phòng</th>
                 <th scope="col">Tổng tiền</th>
+                <th scope="col">Đặt cọc</th>
                 <th scope="col">Trạng thái</th>
                 <th scope="col">Thao tác</th>
               </tr>
@@ -186,7 +235,7 @@ export default function BookingsPage() {
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="cell-muted">
+                  <td colSpan={8} className="cell-muted">
                     {loading ? 'Đang tải danh sách đặt phòng...' : 'Không có đơn đặt phòng phù hợp.'}
                   </td>
                 </tr>
@@ -196,6 +245,12 @@ export default function BookingsPage() {
                   const roomText = (r.rooms || []).map((rm) => rm.room_number).join(', ') || '--';
                   const st = String(r.status || '').toUpperCase();
                   const canOperate = st === 'PENDING' || st === 'CONFIRMED';
+                  const pendingDeposits = (r.deposits || []).filter(
+                    (d) => String(d.status || '').toUpperCase() === 'PENDING'
+                  );
+                  const depStatus = pendingDeposits.length > 0
+                    ? 'PENDING'
+                    : String(r.deposit_status || 'UNPAID').toUpperCase();
                   return (
                     <tr key={r.reservation_id}>
                       <td><strong>#{r.reservation_id}</strong></td>
@@ -203,6 +258,21 @@ export default function BookingsPage() {
                       <td>{fmtDate(firstRoom?.check_in_date)}</td>
                       <td>{fmtDate(firstRoom?.check_out_date)}</td>
                       <td>{money(Number(r.total_price ?? 0))}</td>
+                      <td>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4, alignItems: 'flex-start' }}>
+                          <StatusTag map={DEPOSIT_STATUS} value={depStatus} />
+                          {pendingDeposits.length > 0 && (
+                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              Chờ duyệt: {money(pendingDeposits.reduce((s, d) => s + Number(d.amount ?? 0), 0))}
+                            </span>
+                          )}
+                          {pendingDeposits.length === 0 && Number(r.deposit_paid ?? 0) > 0 && (
+                            <span style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
+                              {money(Number(r.deposit_paid))}
+                            </span>
+                          )}
+                        </div>
+                      </td>
                       <td><StatusTag map={BOOKING_STATUS} value={st} /></td>
                       <td>
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -213,6 +283,17 @@ export default function BookingsPage() {
                           >
                             Chi tiết
                           </button>
+                          {pendingDeposits.map((dep) => (
+                            <button
+                              key={dep.deposit_id}
+                              type="button"
+                              className="btn-primary"
+                              disabled={busyDepositId === dep.deposit_id}
+                              onClick={() => handleConfirmDeposit(r.reservation_id, dep)}
+                            >
+                              {busyDepositId === dep.deposit_id ? 'Đang duyệt...' : 'Duyệt cọc'}
+                            </button>
+                          ))}
                           {canOperate && (
                             <>
                               <button
@@ -268,6 +349,59 @@ export default function BookingsPage() {
                     </li>
                   ))}
                 </ul>
+              </div>
+              <div>
+                <strong>Tiền đặt cọc:</strong>{' '}
+                {money(Number(detail.deposit_paid ?? 0))} / {money(Number(detail.deposit_required ?? 0))}{' '}
+                <StatusTag map={DEPOSIT_STATUS} value={String(detail.deposit_status || 'UNPAID').toUpperCase()} />
+                {Array.isArray(detail.deposits) && detail.deposits.length > 0 && (
+                  <ul style={{ margin: '8px 0 0', padding: 0, listStyle: 'none', display: 'grid', gap: 6 }}>
+                    {detail.deposits.map((dep) => {
+                      const depSt = String(dep.status || '').toUpperCase();
+                      return (
+                        <li
+                          key={dep.deposit_id}
+                          style={{
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            padding: '8px 10px',
+                            border: '1px solid var(--border)',
+                            borderRadius: 8,
+                            background: 'var(--surface)',
+                          }}
+                        >
+                          <div style={{ display: 'grid', gap: 2 }}>
+                            <span>
+                              <strong>#{dep.deposit_id}</strong> · {money(Number(dep.amount ?? 0))} ·{' '}
+                              {DEPOSIT_METHOD_LABELS[dep.method] || dep.method}
+                            </span>
+                            {dep.transaction_ref && (
+                              <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                                Mã GD: {dep.transaction_ref}
+                              </span>
+                            )}
+                          </div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <StatusTag map={DEPOSIT_STATUS} value={depSt} />
+                            {depSt === 'PENDING' && (
+                              <button
+                                type="button"
+                                className="btn-primary"
+                                disabled={busyDepositId === dep.deposit_id}
+                                onClick={() => handleConfirmDeposit(detail.reservation_id, dep)}
+                              >
+                                {busyDepositId === dep.deposit_id ? 'Đang duyệt...' : 'Xác nhận cọc'}
+                              </button>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
               </div>
             </div>
           </div>

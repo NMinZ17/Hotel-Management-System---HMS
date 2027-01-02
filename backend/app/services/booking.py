@@ -514,7 +514,7 @@ def _owned_head(connection, reservation_id: int, user: CurrentUser, lock: bool =
         (reservation_id,),
     ).fetchone()
     # Other guests' reservations look identical to missing ones.
-    if head is None or (not user.is_staff and head["booked_by_guest_id"] != user.guest_id):
+    if head is None or (not user.is_reception_or_admin and head["booked_by_guest_id"] != user.guest_id):
         raise not_found("RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt phòng.")
     return head
 
@@ -530,7 +530,7 @@ def cancel_reservation(
     """Idempotent: cancelling twice leaves the first cancellation untouched."""
     connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
     head = _owned_head(connection, reservation_id, user, lock=True)
-    if not user.is_staff and head["booked_by_guest_id"] != user.guest_id:
+    if not user.is_reception_or_admin and head["booked_by_guest_id"] != user.guest_id:
         raise forbidden()
     if head["status"] == "CANCELLED":
         return fetch_reservations(connection, [reservation_id])[0]
