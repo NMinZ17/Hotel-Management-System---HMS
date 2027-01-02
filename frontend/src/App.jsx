@@ -13,6 +13,9 @@ import StaffPages from './pages/staff/StaffPages';
 import './App.css';
 import SiteFooter from './pages/guest/SiteFooter';
 import ChatWidget from './components/common/ChatWidget';
+import AOS from 'aos';
+import 'aos/dist/aos.css';
+import ClickEffect from './components/common/ClickEffect';
 
 const getCurrentUser = () => {
   try {
@@ -208,8 +211,16 @@ const Layout = () => {
 };
 
 function App() {
+  useEffect(() => {
+    AOS.init({
+      duration: 800, // tốc độ chạy hiệu ứng (0.8s)
+      once: true,    // chỉ chạy 1 lần khi cuộn tới
+      offset: 80,    // cách đáy màn hình 80px thì bắt đầu hiện
+    });
+  }, []);
   return (
     <AuthProvider>
+      <ClickEffect />
       <Router>
         <Routes>
           <Route element={<Layout />}>

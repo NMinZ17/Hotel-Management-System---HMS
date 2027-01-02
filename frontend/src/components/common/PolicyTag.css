@@ -1,0 +1,148 @@
+.blind {
+  margin: auto;
+  width: min(560px, 94vw);
+  max-width: 94vw;
+  max-height: 96vh;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  overflow: visible;
+  white-space: normal;
+  text-align: left;
+}
+.blind::backdrop {
+  background: rgba(15, 17, 21, 0.72);
+  backdrop-filter: blur(2px);
+}
+
+/* Thanh treo trên cùng (mảnh, màu gỗ ấm) */
+.blind-rod {
+  height: 14px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #e7c899 0%, #c4965a 55%, #8d6131 100%);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.35);
+  position: relative;
+  z-index: 2;
+}
+
+/* Nan tre mảnh + dây dệt dọc thanh thoát như rèm Nhật */
+.blind-sheet,
+.blind-roll {
+  background-image:
+    repeating-linear-gradient(
+      90deg,
+      transparent 0 68px,
+      rgba(130, 88, 42, 0.38) 68px 70px,
+      transparent 70px 72px
+    ),
+    repeating-linear-gradient(
+      180deg,
+      #e6c38d 0 4px,
+      #d8af73 4px 5px,
+      #b68449 5px 6px
+    );
+}
+
+/* Phần thân rèm + hiệu ứng thả xuống mượt từ dạng cuộn */
+.blind-sheet {
+  margin: 0 10px;
+  padding: 22px 26px;
+  height: 70vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-shadow: inset 0 10px 16px -8px rgba(60, 35, 10, 0.4);
+  transform-origin: top center;
+}
+
+.blind[open] .blind-sheet {
+  animation: blindUnroll 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Thanh cuộn mảnh, tối giản cho đỡ thô */
+.blind-sheet::-webkit-scrollbar {
+  width: 6px;
+}
+.blind-sheet::-webkit-scrollbar-thumb {
+  background: rgba(138, 85, 36, 0.45);
+  border-radius: 999px;
+}
+.blind-sheet::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Tờ giấy nội dung ở giữa */
+.blind-paper {
+  padding: 24px 28px;
+  border-radius: 4px;
+  background: rgba(255, 251, 242, 0.96);
+  color: #2b2620;
+  text-align: center;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 18px rgba(80, 48, 16, 0.14);
+}
+.blind-paper small { letter-spacing: 3px; color: #8a5524; }
+.blind-paper h2 { font-family: var(--font-serif); font-size: 24px; margin: 8px 0 16px; color: #2b2620; }
+.blind-item { text-align: left; padding: 12px 0; border-top: 1px dashed #d8b98c; }
+.blind-item h3 { margin: 0 0 4px; font-size: 15px; color: #8a5524; }
+.blind-item p { margin: 0; font-size: 14px; line-height: 1.6; color: #2b2620; white-space: normal; }
+.blind-paper button {
+  margin-top: 16px;
+  padding: 10px 26px;
+  border: 0;
+  border-radius: 999px;
+  background: #8a5524;
+  color: #fff;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+/* Cuộn rèm mảnh gọn ở đáy (đúng kiểu rèm Nhật, không xoắn giả) */
+.blind-roll {
+  position: relative;
+  height: 22px;
+  margin: 0 6px;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 6px 8px rgba(255, 248, 225, 0.45),
+    inset 0 -7px 9px rgba(70, 40, 12, 0.55),
+    0 8px 18px rgba(0, 0, 0, 0.42);
+}
+
+/* Hiệu ứng mở thả rèm từ trên xuống (độ cao 0 -> 70vh) */
+@keyframes blindUnroll {
+  0% {
+    height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0.9;
+  }
+  100% {
+    height: 70vh;
+    padding-top: 22px;
+    padding-bottom: 22px;
+    opacity: 1;
+  }
+}
+
+/* Nhẹ nhàng thu nhỏ cuộn rèm đáy khi mới bung ra */
+.blind[open] .blind-roll {
+  animation: rollShrink 0.95s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes rollShrink {
+  0% {
+    height: 38px;
+    border-radius: 4px;
+  }
+  100% {
+    height: 22px;
+    border-radius: 3px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .blind[open] .blind-sheet,
+  .blind[open] .blind-roll {
+    animation: none;
+  }
+}
