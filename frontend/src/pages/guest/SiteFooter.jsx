@@ -30,9 +30,9 @@ export default function SiteFooter() {
           <div className="footer-col">
             <div className="footer-brand-title">HMS Demo Hotel</div>
             <ul>
-              <li><a href="https://www.google.com/maps/search/?api=1&query=1+Pho+Demo+Thanh+Xuan+Ha+Noi" target="_blank" rel="noopener noreferrer">1 Phố Demo, Thanh Xuân, Hà Nội</a></li>
+              <li><a href="https://www.google.com/maps/search/?api=1&query=334+Nguyen+Trai+Thanh+Xuan+Ha+Noi" target="_blank" rel="noopener noreferrer">334 Nguyễn Trãi, Thanh Xuân, Hà Nội</a></li>
               <li>Hotline: <a href="tel:0240000000">024 0000 000</a></li>
-              <li>Email: <a href="mailto:info@hmsdemohotel.vn">info@hmsdemohotel.vn</a></li>
+              <li>Email: <a href="mailto:hmshotel.info@gmail.com">hmshotel.info@gmail.com</a></li>
               <li>Múi giờ: Asia/Ho_Chi_Minh</li>
             </ul>
             <div className="footer-socials">
@@ -80,7 +80,7 @@ export default function SiteFooter() {
                 <Policy title="Chính sách hủy đặt phòng">
                   <ul>
                     <li>Hủy đơn trong mục Lịch sử đặt phòng.</li>
-                    <li>Miễn phí nếu hủy trước 14:00 ngày hôm trước ngày nhận phòng.</li>
+                    <li>Hoàn 100% tiền cọc nếu hủy trước ngày nhận phòng từ 3 ngày trở lên; hủy trong vòng dưới 3 ngày trước ngày nhận phòng sẽ không được hoàn cọc.</li>
                   </ul>
                 </Policy>
               </li>
@@ -93,7 +93,7 @@ export default function SiteFooter() {
                   </ul>
                   <p>Thông tin chỉ được dùng để quản lý tài khoản, xử lý đặt phòng và liên hệ với bạn khi cần.</p>
                   <p>Chúng tôi không bán thông tin của bạn cho bên khác.</p>
-                  <p>Muốn chỉnh sửa hoặc yêu cầu xóa thông tin, vui lòng liên hệ info@hmsdemohotel.vn.</p>
+                  <p>Muốn chỉnh sửa hoặc yêu cầu xóa thông tin, vui lòng liên hệ hmshotel.info@gmail.com.</p>
                 </Policy>
               </li>
             </ul>

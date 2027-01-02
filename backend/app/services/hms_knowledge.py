@@ -72,7 +72,7 @@ KNOWLEDGE_DOCS: tuple[KnowledgeDoc, ...] = (
             "• Mức đặt cọc yêu cầu: tối thiểu 30% tổng giá trị đơn đặt phòng sau giảm giá (DEPOSIT_RATE = 30%).\n"
             "• Khách đặt cọc trực tuyến có thể chọn Chuyển khoản (TRANSFER), Thẻ (CARD) hoặc Ví điện tử (EWALLET). Khoản cọc khách tự gửi sẽ ở trạng thái PENDING và cần Lễ tân hoặc Quản trị viên xác nhận sang PAID (khách không thể tự xác nhận hoặc chọn CASH trực tuyến).\n"
             "• Khi check-in, các khoản cọc đã PAID tự động chuyển sang APPLIED và được khấu trừ khi xuất hóa đơn.\n"
-            "• Chính sách hủy đơn (chỉ hủy được khi đơn còn CONFIRMED, chưa check-in): nếu hủy trước ngày nhận phòng (hôm nay < check_in_date) tiền cọc PAID được chuyển sang hoàn cọc (REFUNDED); nếu hủy từ ngày nhận phòng trở đi tiền cọc chuyển sang FORFEITED. Khoản cọc PENDING chưa xác nhận sẽ bị hủy bỏ."
+            "• Chính sách hủy đơn (chỉ hủy được khi đơn còn CONFIRMED, chưa check-in): nếu hủy trước ngày nhận phòng từ 3 ngày trở lên (check_in_date - hôm nay >= 3 ngày) tiền cọc PAID được chuyển sang hoàn cọc (REFUNDED); nếu hủy trong vòng dưới 3 ngày trước khi nhận phòng tiền cọc chuyển sang FORFEITED. Khoản cọc PENDING chưa xác nhận sẽ bị hủy bỏ."
         ),
     ),
     KnowledgeDoc(
@@ -177,9 +177,9 @@ KNOWLEDGE_DOCS: tuple[KnowledgeDoc, ...] = (
         ),
         content=(
             "• Tên khách sạn: HMS Demo Hotel\n"
-            "• Địa chỉ: 1 Pho Demo, Thanh Xuan, Ha Noi, Viet Nam\n"
+            "• Địa chỉ: 334 Nguyễn Trãi, Thanh Xuân, Hà Nội, Việt Nam\n"
             "• Hotline lễ tân: +84 24 0000 0000\n"
-            "• Email đặt phòng: booking@hms.example\n"
+            "• Email đặt phòng & hỗ trợ: hmshotel.info@gmail.com\n"
             "• Giờ nhận / trả phòng: 14:00 / 12:00 (GMT+7)."
         ),
     ),
