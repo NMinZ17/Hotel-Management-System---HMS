@@ -111,6 +111,9 @@ apiClient.interceptors.response.use(
 export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
+  getRegisterOtpConfig: () => apiClient.get('/api/auth/register/otp-config'),
+  sendRegisterOtp: (email) => apiClient.post('/api/auth/register/send-otp', { email }),
+  registerWithOtp: (payload) => apiClient.post('/api/auth/register/complete', payload),
   logout: () => apiClient.post('/api/auth/logout'),
   getMe: () => apiClient.get('/api/auth/me'),
   updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
@@ -165,6 +168,7 @@ export const reservationApi = {
   getById: (id) => apiClient.get(`/api/reservations/${id}`),
   cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
   checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
+  payDeposit: (id, payload) => apiClient.post(`/api/reservations/${id}/deposit`, payload),
 };
 
 // 4. API Lưu trú, Folio, Hóa đơn & Thanh toán (Tuần 3)
@@ -249,6 +253,12 @@ export const reportApi = {
   getBookingFunnel: (params) => apiClient.get('/api/v1/reports/r04-booking-funnel', { params }),
   getServices: (params) => apiClient.get('/api/v1/reports/r05-services', { params }),
   getOperationsCsat: (params) => apiClient.get('/api/v1/reports/r06-operations-csat', { params }),
+};
+
+// 8. API Trợ lý Chatbot tích hợp (RBAC + dữ liệu HMS thật + tùy chọn Gemini)
+export const chatApi = {
+  getStatus: () => apiClient.get('/api/chat/status'),
+  sendMessage: (payload) => apiClient.post('/api/chat', payload),
 };
 
 export default apiClient;

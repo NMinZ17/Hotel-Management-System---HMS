@@ -54,11 +54,11 @@ export default function DashboardR06Section({ onOpenReports }) {
   const cards = [
     {
       code: 'R01',
-      title: 'Công suất phòng',
+      title: 'Tỷ lệ lấp đầy',
       metrics: [
         { label: 'Tỷ lệ lấp đầy', value: formatPct(data.R01?.summary?.occupancy_rate_pct) },
         {
-          label: 'Đêm đã bán / Khả dụng',
+          label: 'Đêm đã sử dụng / Khả dụng',
           value: `${formatInt(data.R01?.summary?.occupied_room_nights)} / ${formatInt(
             data.R01?.summary?.total_room_nights
           )}`,

@@ -116,27 +116,29 @@ const filtered = rows.filter(row => {
     });
   };
 
+  const getRowActions = row => {
+    if (!row) return [];
+    return [
+      ...(extraActions && onPatch
+        ? extraActions(row).map(action => ({
+            type: 'patch',
+            ...action,
+          }))
+        : []),
+      ...(onEdit
+        ? [{ type: 'edit', label: 'Chỉnh sửa' }]
+        : []),
+      ...(onDelete
+        ? [{ type: 'delete', label: 'Xóa' }]
+        : []),
+    ];
+  };
+
   const menuRow = menu
     ? rows.find(row => row.id === menu.id)
     : null;
 
-  // Chỉ hiển thị thao tác khi đã có hàm xử lý tương ứng
-  const actions = menuRow
-    ? [
-        ...(extraActions && onPatch
-          ? extraActions(menuRow).map(action => ({
-              type: 'patch',
-              ...action,
-            }))
-          : []),
-        ...(onEdit
-          ? [{ type: 'edit', label: 'Chỉnh sửa' }]
-          : []),
-        ...(onDelete
-          ? [{ type: 'delete', label: 'Xóa' }]
-          : []),
-      ]
-    : [];
+  const actions = getRowActions(menuRow);
 
   const handleAction = action => {
     if (!menuRow) return;
@@ -216,16 +218,17 @@ const filtered = rows.filter(row => {
           );
         })}
 
-        <button
-          type="button"
-          className="icon-btn"
-          onClick={resetFilters}
-          disabled={!hasFilter}
-          aria-label="Xóa bộ lọc"
-          title="Xóa bộ lọc"
-        >
-          <Glyph name="sliders" />
-        </button>
+        {hasFilter && (
+          <button
+            type="button"
+            className="btn-secondary"
+            onClick={resetFilters}
+            aria-label="Đặt lại bộ lọc"
+            title="Đặt lại bộ lọc"
+          >
+            Đặt lại
+          </button>
+        )}
       </div>
 
       <div className="table-body table-scroll">
@@ -279,22 +282,27 @@ const filtered = rows.filter(row => {
                   ))}
 
                   <td className="col-actions">
-                    <button
-                      type="button"
-                      className="row-menu-btn"
-                      aria-label="Mở menu thao tác"
-                      aria-haspopup="menu"
-                      aria-expanded={menu?.id === row.id}
-                      onClick={e => openMenu(e, row)}
-                      disabled={actions.length === 0}
-                      title={
-                        actions.length === 0
-                          ? 'Chưa có thao tác API'
-                          : 'Mở menu thao tác'
-                      }
-                    >
-                      <Glyph name="dots" size={18} />
-                    </button>
+                    {(() => {
+                      const rowActions = getRowActions(row);
+                      return (
+                        <button
+                          type="button"
+                          className="row-menu-btn"
+                          aria-label="Mở menu thao tác"
+                          aria-haspopup="menu"
+                          aria-expanded={menu?.id === row.id}
+                          onClick={e => openMenu(e, row)}
+                          disabled={rowActions.length === 0}
+                          title={
+                            rowActions.length === 0
+                              ? 'Chưa có thao tác khả dụng'
+                              : 'Mở menu thao tác'
+                          }
+                        >
+                          <Glyph name="dots" size={18} />
+                        </button>
+                      );
+                    })()}
                   </td>
                 </tr>
               ))

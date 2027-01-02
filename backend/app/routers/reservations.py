@@ -8,6 +8,7 @@ from app.deps import CurrentUser, current_user, require_guest, require_reception
 from app.schemas import (
     AvailabilityItem,
     CancelOrderRequest,
+    DepositPaymentRequest,
     ReservationOut,
     ReservationRequest,
 )
@@ -112,3 +113,33 @@ def cancel_reservation(
             user,
             reason=body.reason if body else None,
         )
+
+
+@router.post(
+    "/reservations/{reservation_id}/deposit",
+    response_model=ReservationOut,
+    summary="Thanh toán tiền cọc cho đơn đặt phòng CONFIRMED (khách tạo PENDING, lễ tân/admin ghi PAID)",
+)
+def pay_deposit(
+    reservation_id: int,
+    body: DepositPaymentRequest,
+    request: Request,
+    user: CurrentUser = Depends(current_user),
+):
+    with get_tx(request) as connection:
+        return booking.pay_reservation_deposit(connection, reservation_id, user, body)
+
+
+@router.post(
+    "/reservations/{reservation_id}/deposits/{deposit_id}/confirm",
+    response_model=ReservationOut,
+    summary="Lễ tân/Admin xác nhận đã nhận khoản tiền cọc PENDING -> PAID",
+)
+def confirm_deposit(
+    reservation_id: int,
+    deposit_id: int,
+    request: Request,
+    user: CurrentUser = Depends(require_reception_or_admin),
+):
+    with get_tx(request) as connection:
+        return booking.confirm_reservation_deposit(connection, reservation_id, deposit_id, user)

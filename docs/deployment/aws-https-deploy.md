@@ -1,6 +1,6 @@
 # Hướng dẫn Triển khai 3-VM AWS HTTPS, CI/CD, Rollback & Monitoring (Bonus +5 điểm)
 
-Tài liệu này hướng dẫn triển khai hoàn chỉnh hệ thống **Hotel Management System (HMS)** lên **3 máy ảo AWS EC2 (`ap-south-1b`)** của nhóm với **URL HTTPS công khai (Let's Encrypt + DuckDNS miễn phí)**, **CI/CD GitHub Actions gắn commit/release**, **quy trình Rollback < 5 giây**, **Monitoring** và **bảo mật chuẩn Pentest**.
+Tài liệu này hướng dẫn triển khai hoàn chỉnh hệ thống **Hotel Management System (HMS)** lên **3 máy ảo AWS EC2 (`ap-south-1b`)** của nhóm với **URL HTTPS công khai (Let's Encrypt + tên miền `hms-project.id.vn`)**, **CI/CD GitHub Actions gắn commit/release**, **quy trình Rollback < 5 giây**, **Monitoring** và **bảo mật chuẩn Pentest**.
 
 ---
 
@@ -19,14 +19,13 @@ Tài liệu này hướng dẫn triển khai hoàn chỉnh hệ thống **Hotel 
 
 ---
 
-## 2. Bước chuẩn bị Custom Domain miễn phí (DuckDNS)
+## 2. Bước chuẩn bị Custom Domain (`hms-project.id.vn`)
 
 1. *(Khuyến nghị)* Trên AWS EC2 → **Network & Security → Elastic IPs**: tạo 1 Elastic IP miễn phí và gắn vào **`hms-vm1-web`** để IP Public không đổi khi khởi động lại máy.
-2. Đăng nhập [https://www.duckdns.org](https://www.duckdns.org) (miễn phí 100%) → tạo subdomain, ví dụ: **`hms-nminz.duckdns.org`**.
-3. Dán **Public IPv4 của `hms-vm1-web`** (hiện tại là `3.108.220.157`, hoặc Elastic IP vừa gắn) vào ô `current ip` → bấm **update ip**.
-4. Kiểm tra DNS đã nhận:
+2. Trỏ bản ghi DNS **A record** của **`hms-project.id.vn`** về Elastic IP của `hms-vm1-web` (`65.1.186.2`).
+3. Kiểm tra DNS đã nhận:
    ```bash
-   nslookup hms-nminz.duckdns.org
+   nslookup hms-project.id.vn
    ```
 
 ---
@@ -59,7 +58,7 @@ Script sẽ tự động:
 ```bash
 curl -fsSL https://raw.githubusercontent.com/NMinZ17/Hotel-Management-System---HMS/merge/infra/aws/setup-vm2-api.sh -o setup-vm2-api.sh
 sudo DATABASE_URL="postgresql://hms_app:<MAT_KHAU_DB_MANH_TU_DAT>@<PRIVATE_IP_CUA_VM3>:5432/hms_prod" \
-     HMS_DOMAIN="hms-nminz.duckdns.org" \
+     HMS_DOMAIN="hms-project.id.vn" \
      VM1_PRIVATE_IP="<PRIVATE_IP_CUA_VM1>" \
      DEMO_ACCOUNT_PASS="DemoHms2026!" \
      bash setup-vm2-api.sh
@@ -75,7 +74,7 @@ Script sẽ tự động:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/NMinZ17/Hotel-Management-System---HMS/merge/infra/aws/setup-vm1-web.sh -o setup-vm1-web.sh
-sudo HMS_DOMAIN="hms-nminz.duckdns.org" \
+sudo HMS_DOMAIN="hms-project.id.vn" \
      CERTBOT_EMAIL="<EMAIL_CUA_BAN>" \
      VM2_PRIVATE_IP="<PRIVATE_IP_CUA_VM2>" \
      bash setup-vm1-web.sh
@@ -101,7 +100,7 @@ Trong GitHub Repository → **Settings → Secrets and variables → Actions →
 | `AWS_VM2_HOST` | Public IPv4 của `hms-vm2-api` |
 | `AWS_SSH_USER` | `ubuntu` *(hoặc `ec2-user` nếu dùng Amazon Linux)* |
 | `AWS_SSH_PRIVATE_KEY` | Toàn bộ nội dung file `.pem` dùng để SSH vào EC2 |
-| `HMS_PUBLIC_DOMAIN` | Tên miền DuckDNS (ví dụ `hms-nminz.duckdns.org`) |
+| `HMS_PUBLIC_DOMAIN` | Tên miền chính thức (`hms-project.id.vn`) |
 
 ### 4.2. Quy trình Release gắn commit/tag
 Workflow [ci-and-deploy-aws.yml](../../.github/workflows/ci-and-deploy-aws.yml) sẽ:
@@ -125,7 +124,7 @@ Workflow [ci-and-deploy-aws.yml](../../.github/workflows/ci-and-deploy-aws.yml) 
 | Rủi ro | Ảnh hưởng | Biện pháp giảm thiểu đã cài sẵn |
 | :--- | :--- | :--- |
 | Bản build mới lỗi khởi động hoặc sai cấu hình | Gián đoạn API | Deploy nguyên tử bằng symlink + auto-rollback trong `deploy-vm2.sh` + `rollback-vm2.sh`/`rollback-vm1.sh` < 5 giây |
-| Đổi Public IP khi reboot EC2 | Domain DuckDNS mất trỏ | Gắn **Elastic IP** cho `hms-vm1-web` |
+| Đổi Public IP khi reboot EC2 | Domain `hms-project.id.vn` mất trỏ | Gắn **Elastic IP** cho `hms-vm1-web` |
 | Cạn RAM khi build Vite trên `t3.micro` (1 GB) | Lỗi OOM | Tự tạo 2 GB `/swapfile` trong `setup-vm1-web.sh` |
 | Tấn công Brute Force / Spam phá dữ liệu demo | Đầy DB / sai lệch dữ liệu | NGINX `limit_req` + FastAPI login rate limit (`10/phút`) + công tắc `HMS_PUBLIC_READONLY=true` |
 | Mất dữ liệu hoặc hỏng DB | Không khôi phục được | Backup tự động `pg_dump -Fc` hàng ngày lúc 02:00 vào `/var/backups/hms/` (lưu 7 ngày) |
@@ -147,7 +146,7 @@ Khi bật:
 ### 5.2. Monitoring & Logs
 - **GitHub Actions Uptime Monitor:** Workflow [uptime-monitor.yml](../../.github/workflows/uptime-monitor.yml) tự động kiểm tra HTTPS (`/` + `/api/health` + `/api/version` + `/api/rooms`) mỗi 30 phút và xuất artifact `hms-monitor-log-*` kèm thời gian phản hồi & trạng thái SSL.
 - **AWS CloudWatch:** Xem trực tiếp biểu đồ CPU/Network tại **EC2 → Instances → Monitoring**.
-- **UptimeRobot (tùy chọn miễn phí):** Thêm monitor HTTPS cho `https://hms-nminz.duckdns.org/api/health` chu kỳ 5 phút.
+- **UptimeRobot (tùy chọn miễn phí):** Thêm monitor HTTPS cho `https://hms-project.id.vn/api/health` chu kỳ 5 phút.
 - **Trích xuất log sạch (không lộ mật khẩu) để nộp minh chứng:**
   ```bash
   # Trên hms-vm1-web (NGINX access log):
@@ -161,6 +160,6 @@ Khi bật:
 
 ## 6. Checklist Minh chứng Nộp để lấy trọn +5/5 điểm
 
-- [ ] **(+3đ)** URL HTTPS public sống (`https://<domain>.duckdns.org`), ảnh chụp trình duyệt có ổ khóa HTTPS + DevTools Network cho thấy `GET /api/rooms` trả `200 OK` từ API thật + data demo giả + trích log `hms-access.log` & `journalctl -u hms-api` + tài liệu này.
+- [ ] **(+3đ)** URL HTTPS public sống (`https://hms-project.id.vn`), ảnh chụp trình duyệt có ổ khóa HTTPS + DevTools Network cho thấy `GET /api/rooms` trả `200 OK` từ API thật + data demo giả + trích log `hms-access.log` & `journalctl -u hms-api` + tài liệu này.
 - [ ] **(+1đ)** Ảnh chụp GitHub Actions `ci-and-deploy-aws.yml` chạy xanh gắn tag/commit (`v1.0.1`), output `GET /api/version` trước khi rollback → log chạy `rollback-vm2.sh` → output `GET /api/version` sau rollback chứng minh `commit_sha` đã quay về bản cũ.
 - [ ] **(+1đ)** Output chạy `bash infra/aws/verify-public-https.sh https://<domain>` (chứng minh custom domain miễn phí + HTTP 301 → HTTPS 200 + 5 Security Headers + chặn `401` endpoint bảo vệ) + ảnh Monitoring (`uptime-monitor.yml` / CloudWatch / UptimeRobot) + test kiểm soát `HMS_PUBLIC_READONLY` hoặc Rate Limiting.

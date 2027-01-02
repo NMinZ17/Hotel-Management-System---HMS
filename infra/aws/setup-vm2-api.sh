@@ -2,7 +2,7 @@
 # First-time setup script for AWS EC2 hms-vm2-api (FastAPI + systemd + atomic releases)
 # Usage:
 #   sudo DATABASE_URL="postgresql://hms_app:PASS@172.31.x.x:5432/hms_prod" \
-#        HMS_DOMAIN="hms-nminz.duckdns.org" \
+#        HMS_DOMAIN="hms-project.id.vn" \
 #        VM1_PRIVATE_IP="172.31.x.x" \
 #        DEMO_ACCOUNT_PASS="DemoHms2026!" \
 #        bash setup-vm2-api.sh
@@ -11,7 +11,7 @@ set -euo pipefail
 REPO_URL="${REPO_URL:-https://github.com/NMinZ17/Hotel-Management-System---HMS.git}"
 REPO_BRANCH="${REPO_BRANCH:-merge}"
 DATABASE_URL="${DATABASE_URL:?Set DATABASE_URL pointing to hms-vm3-db private IP}"
-HMS_DOMAIN="${HMS_DOMAIN:?Set HMS_DOMAIN (e.g. hms-nminz.duckdns.org)}"
+HMS_DOMAIN="${HMS_DOMAIN:?Set HMS_DOMAIN (e.g. hms-project.id.vn)}"
 VM1_PRIVATE_IP="${VM1_PRIVATE_IP:-}"
 HMS_PUBLIC_READONLY="${HMS_PUBLIC_READONLY:-false}"
 DEMO_ACCOUNT_PASS="${DEMO_ACCOUNT_PASS:-DemoHms2026!}"

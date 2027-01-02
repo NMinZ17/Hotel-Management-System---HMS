@@ -72,7 +72,7 @@ export const RESERVATION_STATUS_LABELS = {
 
 export const REPORT_TABS = [
   { code: 'ALL', label: 'Tất cả' },
-  { code: 'R01', label: 'Công suất' },
+  { code: 'R01', label: 'Tỷ lệ lấp đầy' },
   { code: 'R02', label: 'Doanh thu' },
   { code: 'R03', label: 'Công nợ' },
   { code: 'R04', label: 'Đặt phòng' },
@@ -83,7 +83,7 @@ export const REPORT_TABS = [
 export const REPORT_DEFINITIONS = [
   {
     code: 'R01',
-    title: 'Công suất phòng',
+    title: 'Tỷ lệ lấp đầy',
     endpoint: '/api/v1/reports/r01-occupancy',
     note: 'Tách biệt với báo cáo doanh thu và dòng tiền; mẫu số chỉ tính phòng đang hoạt động.',
   },
@@ -97,7 +97,7 @@ export const REPORT_DEFINITIONS = [
     code: 'R03',
     title: 'Công nợ & Dòng tiền thực thu',
     endpoint: '/api/v1/reports/r03-billing-cashflow',
-    note: 'Thực thu theo thời điểm thanh toán; không phải công suất thực ở; bao gồm dư nợ phải thu và phòng đang lưu trú.',
+    note: 'Thực thu theo thời điểm thanh toán; không phản ánh tỷ lệ lấp đầy thực tế; bao gồm dư nợ phải thu và phòng đang lưu trú.',
   },
   {
     code: 'R04',

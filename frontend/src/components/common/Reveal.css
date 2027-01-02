@@ -1,6 +1,6 @@
 .admin-reveal {
   opacity: 0;
-  transform: translateY(18px) scale(0.99);
+  transform: translateY(22px);
   transition:
     opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1),
     transform 0.55s cubic-bezier(0.22, 1, 0.36, 1);
@@ -10,7 +10,7 @@
 
 .admin-reveal.visible {
   opacity: 1;
-  transform: translateY(0) scale(1);
+  transform: translateY(0);
 }
 
 @media (prefers-reduced-motion: reduce) {

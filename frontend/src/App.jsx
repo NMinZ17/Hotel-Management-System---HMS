@@ -15,6 +15,7 @@ import SiteFooter from './pages/guest/SiteFooter';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 import ClickEffect from './components/common/ClickEffect';
+import ChatWidget from './components/common/ChatWidget';
 
 const getCurrentUser = () => {
   try {
@@ -249,6 +250,7 @@ function App() {
           <Route path="/" element={<Navigate to="/rooms" replace />} />
           <Route path="*" element={<Navigate to="/rooms" replace />} />
         </Routes>
+        <ChatWidget />
       </Router>
     </AuthProvider>
   );

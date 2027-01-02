@@ -55,11 +55,12 @@ if ! sudo -u postgres psql -tAc "SELECT 1 FROM pg_database WHERE datname='${HMS_
   sudo -u postgres createdb -O "${HMS_DB_USER}" -E UTF8 "${HMS_DB_NAME}"
 fi
 
-echo "[4/5] Applying migrations V001-V003 and fake demo seeds (01_master_seed + 02_dev_fixture)..."
+echo "[4/5] Applying migrations V001-V004 and fake demo seeds (01_master_seed + 02_dev_fixture)..."
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -c "CREATE EXTENSION IF NOT EXISTS btree_gist;"
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/migrations/V001__init_hms_schema.sql
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/migrations/V002__hardening_constraints.sql
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/migrations/V003__reservation_overview_view.sql
+sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/migrations/V004__deposit_and_email_otp.sql
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/seeds/01_master_seed.sql
 sudo -u postgres psql -v ON_ERROR_STOP=1 -d "${HMS_DB_NAME}" -f /opt/hms-db-src/database/seeds/02_dev_fixture.sql
 

@@ -32,6 +32,9 @@ export default function BookingPage() {
   const [companionGuestIds, setCompanionGuestIds] = useState('');
   const [discountCode, setDiscountCode] = useState('');
   const [note, setNote] = useState('');
+  const [payDepositNow, setPayDepositNow] = useState(true);
+  const [depositMethod, setDepositMethod] = useState('TRANSFER');
+  const [depositTxRef, setDepositTxRef] = useState('');
 
   const [submittingBooking, setSubmittingBooking] = useState(false);
   const [bookingError, setBookingError] = useState('');
@@ -208,6 +211,15 @@ export default function BookingPage() {
       ...(companionIds.length > 0 ? { companion_guest_ids: companionIds } : {}),
       ...(discountCode.trim() ? { discount_code: discountCode.trim() } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      pay_deposit_now: payDepositNow,
+      ...(payDepositNow
+        ? {
+            deposit_method: depositMethod,
+            deposit_transaction_ref:
+              depositTxRef.trim() ||
+              `DEP-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`,
+          }
+        : {}),
     };
 
     setSubmittingBooking(true);
@@ -215,6 +227,7 @@ export default function BookingPage() {
       const res = await reservationApi.create(payload);
       setConfirmationData(res.data);
       setBookingLines([]);
+      setDepositTxRef('');
       const bookedCounts = new Map();
       bookingLines.forEach((line) => {
         bookedCounts.set(line.room_type_id, (bookedCounts.get(line.room_type_id) || 0) + 1);
@@ -238,6 +251,7 @@ export default function BookingPage() {
     (sum, line) => sum + line.nightly_price * (line.nights || 1),
     0
   );
+  const estimatedDeposit = Math.round(estimatedSubtotal * 0.3);
 
   const inputStyle = {
     width: '100%',
@@ -420,6 +434,13 @@ export default function BookingPage() {
               <span>{Number(confirmationData.total_price).toLocaleString('vi-VN')} VNĐ</span>
             </div>
           )}
+          {confirmationData.deposit_paid != null && (
+            <p className="g-muted">
+              Tiền cọc ({confirmationData.deposit_status}):{' '}
+              <strong>{Number(confirmationData.deposit_paid).toLocaleString('vi-VN')} VNĐ</strong>
+              {' / '}yêu cầu {Number(confirmationData.deposit_required || 0).toLocaleString('vi-VN')} VNĐ
+            </p>
+          )}
           <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
           {confirmationData.note && <p className="g-muted">Ghi chú: {confirmationData.note}</p>}
 
@@ -517,6 +538,36 @@ export default function BookingPage() {
             <label className="g-field">Ghi chú
               <input maxLength={200} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Ví dụ: Nhận phòng sau 20h" />
             </label>
+
+            <div style={{ marginTop: 12, paddingTop: 12, borderTop: '1px dashed var(--hotel-border)' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 600, cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={payDepositNow}
+                  onChange={(e) => setPayDepositNow(e.target.checked)}
+                />
+                Thanh toán tiền cọc giữ phòng ngay (30% tổng đơn)
+              </label>
+              {payDepositNow && (
+                <div style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+                  <label className="g-field">Phương thức đặt cọc
+                    <select value={depositMethod} onChange={(e) => setDepositMethod(e.target.value)}>
+                      <option value="TRANSFER">Chuyển khoản (TRANSFER)</option>
+                      <option value="CARD">Thẻ (CARD)</option>
+                      <option value="EWALLET">Ví điện tử (EWALLET)</option>
+                    </select>
+                  </label>
+                  <label className="g-field">Mã giao dịch tham chiếu (tự sinh nếu để trống)
+                    <input
+                      maxLength={80}
+                      value={depositTxRef}
+                      onChange={(e) => setDepositTxRef(e.target.value)}
+                      placeholder="VD: VCB-20270101-001"
+                    />
+                  </label>
+                </div>
+              )}
+            </div>
           </div>
 
           <aside className="g-card g-body g-summary">
@@ -532,6 +583,13 @@ export default function BookingPage() {
               <span>Giá phòng</span>
               <span>{estimatedSubtotal.toLocaleString('vi-VN')} VNĐ</span>
             </div>
+            <div className="g-line">
+              <span>Tiền cọc tối thiểu (30%)</span>
+              <strong>{estimatedDeposit.toLocaleString('vi-VN')} VNĐ</strong>
+            </div>
+            {discountCode.trim() && (
+              <small className="g-muted">Số tiền cọc chính thức (30%) sẽ tự động trừ theo mã giảm giá khi tạo đơn.</small>
+            )}
             <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
             <div className="g-line">
               <strong>Cọc trước {DEPOSIT_PERCENT}%</strong>

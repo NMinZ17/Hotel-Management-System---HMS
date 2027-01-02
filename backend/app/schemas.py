@@ -95,6 +95,30 @@ class RegisterRequest(BaseModel):
         return _check_not_weak_password(value, require_letter_and_digit=False)
 
 
+class SendRegisterOtpRequest(BaseModel):
+    email: Email
+
+
+class SendRegisterOtpOut(BaseModel):
+    email: str
+    expires_in_seconds: int
+    delivery: str
+    message: str = "Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi."
+    dev_otp: str | None = None
+
+
+class RegisterOtpConfigOut(BaseModel):
+    otp_required: bool
+    smtp_configured: bool
+
+
+class RegisterWithOtpRequest(RegisterRequest):
+    otp_code: Annotated[
+        str,
+        StringConstraints(strip_whitespace=True, min_length=6, max_length=6, pattern=r"^\d{6}$"),
+    ]
+
+
 class LoginRequest(BaseModel):
     email: Email
     password: str = Field(min_length=1, max_length=128)
@@ -141,6 +165,36 @@ class ReservationRoomRequest(BaseModel):
     children: int = Field(default=0, ge=0, le=20)
 
 
+DepositMethod = Literal["CASH", "CARD", "TRANSFER", "EWALLET"]
+
+
+class ReservationDepositOut(BaseModel):
+    deposit_id: int
+    reservation_id: int
+    amount: Decimal
+    method: str
+    status: str
+    transaction_ref: str | None = None
+    paid_at: datetime | None = None
+    settled_at: datetime | None = None
+    note: str | None = None
+
+
+class DepositPaymentRequest(BaseModel):
+    amount: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    method: DepositMethod = "TRANSFER"
+    transaction_ref: str | None = Field(default=None, max_length=80)
+    note: str | None = Field(default=None, max_length=200)
+
+    @model_validator(mode="after")
+    def _clean_fields(self) -> "DepositPaymentRequest":
+        if self.transaction_ref is not None:
+            self.transaction_ref = self.transaction_ref.strip() or None
+        if self.note is not None:
+            self.note = self.note.strip() or None
+        return self
+
+
 class ReservationRequest(BaseModel):
     """Accepts either the Week 2 single-room payload or Week 3 multi-room `rooms`."""
 
@@ -153,6 +207,10 @@ class ReservationRequest(BaseModel):
     companion_guest_ids: list[int] = Field(default_factory=list, max_length=20)
     discount_code: str | None = Field(default=None, max_length=30)
     note: str | None = Field(default=None, max_length=200)
+    pay_deposit_now: bool = False
+    deposit_method: DepositMethod = "TRANSFER"
+    deposit_amount: Decimal | None = Field(default=None, gt=0, max_digits=14, decimal_places=2)
+    deposit_transaction_ref: str | None = Field(default=None, max_length=80)
 
     @model_validator(mode="after")
     def _validate_shape(self) -> "ReservationRequest":
@@ -168,6 +226,8 @@ class ReservationRequest(BaseModel):
         for gid in self.companion_guest_ids:
             if gid <= 0 or gid > 9223372036854775807:
                 raise ValueError("Mã khách đi cùng không hợp lệ.")
+        if self.deposit_transaction_ref is not None:
+            self.deposit_transaction_ref = self.deposit_transaction_ref.strip() or None
         return self
 
     def normalized_rooms(self) -> list[ReservationRoomRequest]:
@@ -212,6 +272,10 @@ class ReservationOut(BaseModel):
     discount_code: str | None = None
     discount_amount: Decimal = Decimal("0.00")
     total_price: Decimal
+    deposit_required: Decimal = Decimal("0.00")
+    deposit_paid: Decimal = Decimal("0.00")
+    deposit_status: str = "UNPAID"
+    deposits: list[ReservationDepositOut] = Field(default_factory=list)
 
 
 # ---- Week 3: stays, folios, invoices and payments -----------------------
@@ -651,3 +715,39 @@ class EmployeeUpdateRequest(BaseModel):
         if value is None:
             return None
         return _check_not_weak_password(value, require_letter_and_digit=True)
+
+
+# ---- Integrated Grounded Chatbot (RBAC + Optional Gemini API) -----------
+
+
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+
+
+class ChatRequest(BaseModel):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+    history: list[ChatHistoryItem] = Field(default_factory=list, max_length=6)
+
+
+class ChatSourceOut(BaseModel):
+    type: str
+    name: str
+    reference: str
+
+
+class ChatResponseOut(BaseModel):
+    answer: str
+    intent: str
+    mode: Literal["gemini", "grounded_fallback", "guard"]
+    role_scope: str
+    sources: list[ChatSourceOut]
+    suggestions: list[str] = Field(default_factory=list)
+
+
+class ChatStatusOut(BaseModel):
+    enabled: bool = True
+    gemini_configured: bool
+    gemini_model: str
+    role_scope: str
+    suggestions: list[str] = Field(default_factory=list)
