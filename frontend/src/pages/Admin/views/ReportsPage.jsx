@@ -1,7 +1,7 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
 import Reveal from '../../../components/common/Reveal.jsx';
 import { reportApi, roomApi } from '../../../lib/api.js';
-import { PageHead, Stat, Tag } from '../common/ui.jsx';
+import { PageHead, Tag } from '../common/ui.jsx';
 import { exportCsv } from '../common/utils.js';
 import {
   DEFAULT_PAYMENT_METHODS,
@@ -167,7 +167,7 @@ export default function ReportsPage() {
     const summaryRows = [
       {
         code: 'R01',
-        name: 'Công suất phòng',
+        name: 'Tỷ lệ lấp đầy',
         metric: 'Tỷ lệ lấp đầy',
         value: formatPct(reports.R01?.summary?.occupancy_rate_pct),
         detail: `${formatInt(reports.R01?.summary?.occupied_room_nights)} / ${formatInt(
@@ -274,7 +274,7 @@ export default function ReportsPage() {
       : 'ngày';
 
   return (
-    <div className="admin-dashboard">
+    <div className="admin-dashboard report-page">
       <Reveal>
         <PageHead
           title="Báo cáo hoạt động khách sạn"
@@ -380,48 +380,66 @@ export default function ReportsPage() {
         </div>
       )}
 
-      <section className="dashboard-statistics" aria-label="Chỉ số tổng hợp">
-        <Stat
-          label="Tỷ lệ lấp đầy"
-          value={formatPct(r01?.summary?.occupancy_rate_pct)}
-          note={`${formatInt(r01?.summary?.occupied_room_nights)} / ${formatInt(
-            r01?.summary?.total_room_nights
-          )} đêm phòng`}
-        />
-        <Stat
-          label="Doanh thu có thuế"
-          value={formatMoneyVnd(r02?.summary?.gross_revenue)}
-          note={`Giá phòng TB: ${formatMoneyVnd(r02?.summary?.adr)} · RevPAR: ${formatMoneyVnd(
-            r02?.summary?.revpar
-          )}`}
-        />
-        <Stat
-          label="Thực thu & Công nợ"
-          value={formatMoneyVnd(r03?.summary?.collected_total)}
-          note={`Công nợ phải thu: ${formatMoneyVnd(r03?.summary?.outstanding_ar_balance)}`}
-        />
-        <Stat
-          label="Tổng lượt đặt phòng"
-          value={formatInt(r04?.summary?.total_reservations)}
-          note={`Tỷ lệ hủy phòng: ${formatPct(
-            r04?.summary?.cancellation_rate_pct
-          )} · Ở TB: ${formatDecimal(r04?.summary?.avg_length_of_stay_nights, 'đêm')}`}
-        />
-        <Stat
-          label="Doanh thu dịch vụ"
-          value={formatMoneyVnd(r05?.summary?.total_service_sales)}
-          note={`Thời gian xử lý TB: ${formatDecimal(
-            r05?.summary?.avg_fulfillment_minutes,
-            'phút'
-          )}`}
-        />
-        <Stat
-          label="Điểm đánh giá"
-          value={formatDecimal(r06?.guest_satisfaction?.avg_rating, '★')}
-          note={`Hoàn thành dọn phòng: ${formatPct(
-            r06?.housekeeping?.completion_rate_pct
-          )} · Sửa TB: ${formatDecimal(r06?.maintenance?.mttr_hours, 'giờ')}`}
-        />
+      <section className="report-kpi-grid" aria-label="Chỉ số tổng hợp">
+        <article className="report-kpi-card report-kpi-card--featured">
+          <span className="report-kpi-card-label">Doanh thu có thuế</span>
+          <strong className="report-kpi-card-value">
+            {formatMoneyVnd(r02?.summary?.gross_revenue)}
+          </strong>
+          <p className="report-kpi-card-note">
+            Giá phòng TB: {formatMoneyVnd(r02?.summary?.adr)}
+          </p>
+        </article>
+
+        <article className="report-kpi-card report-kpi-card--featured">
+          <span className="report-kpi-card-label">Tỷ lệ lấp đầy</span>
+          <strong className="report-kpi-card-value">
+            {formatPct(r01?.summary?.occupancy_rate_pct)}
+          </strong>
+          <p className="report-kpi-card-note">
+            {formatInt(r01?.summary?.occupied_room_nights)} / {formatInt(r01?.summary?.total_room_nights)} đêm khả dụng
+          </p>
+        </article>
+
+        <article className="report-kpi-card">
+          <span className="report-kpi-card-label">Thực thu trong kỳ</span>
+          <strong className="report-kpi-card-value">
+            {formatMoneyVnd(r03?.summary?.collected_total)}
+          </strong>
+          <p className="report-kpi-card-note">
+            Công nợ phải thu: {formatMoneyVnd(r03?.summary?.outstanding_ar_balance)}
+          </p>
+        </article>
+
+        <article className="report-kpi-card">
+          <span className="report-kpi-card-label">Tổng lượt đặt phòng</span>
+          <strong className="report-kpi-card-value">
+            {formatInt(r04?.summary?.total_reservations)}
+          </strong>
+          <p className="report-kpi-card-note">
+            Tỷ lệ hủy: {formatPct(r04?.summary?.cancellation_rate_pct)}
+          </p>
+        </article>
+
+        <article className="report-kpi-card">
+          <span className="report-kpi-card-label">Doanh thu dịch vụ</span>
+          <strong className="report-kpi-card-value">
+            {formatMoneyVnd(r05?.summary?.total_service_sales)}
+          </strong>
+          <p className="report-kpi-card-note">
+            Xử lý TB: {formatDecimal(r05?.summary?.avg_fulfillment_minutes, 'phút')}
+          </p>
+        </article>
+
+        <article className="report-kpi-card">
+          <span className="report-kpi-card-label">Điểm đánh giá</span>
+          <strong className="report-kpi-card-value">
+            {formatDecimal(r06?.guest_satisfaction?.avg_rating, '★')}
+          </strong>
+          <p className="report-kpi-card-note">
+            Hoàn thành dọn phòng: {formatPct(r06?.housekeeping?.completion_rate_pct)}
+          </p>
+        </article>
       </section>
 
       <div className="report-tabs" role="tablist" aria-label="Danh mục báo cáo">
@@ -444,19 +462,12 @@ export default function ReportsPage() {
           <article className="dashboard-panel">
             <header className="panel-header">
               <div>
-                <h2 className="panel-title">Công suất phòng</h2>
+                <h2 className="panel-title">Tỷ lệ lấp đầy</h2>
                 <p className="panel-subtitle">
-                  Thống kê số đêm phòng đã bán trên tổng số đêm phòng đang hoạt động.
+                  Thống kê số đêm đã sử dụng trên tổng số đêm khả dụng của các phòng đang hoạt động.
                 </p>
-                <p
-                  style={{
-                    margin: '6px 0 0',
-                    fontSize: '0.84rem',
-                    color: '#2B6A7A',
-                    fontWeight: 500,
-                  }}
-                >
-                  Lưu ý: Công suất phòng được tính theo từng đêm lưu trú thực tế, nên mốc thời gian ghi nhận có thể khác với ngày phát hành hóa đơn ở báo cáo doanh thu.
+                <p className="report-note-muted">
+                  ⓘ Tỷ lệ lấp đầy tính theo đêm lưu trú thực tế, nên mốc thời gian có thể khác với ngày xuất hóa đơn.
                 </p>
               </div>
               <Tag tone={r01 ? 'success' : 'neutral'}>
@@ -464,18 +475,22 @@ export default function ReportsPage() {
               </Tag>
             </header>
 
-            <div className="report-kpi-mini">
+            <div className="report-mini-grid">
               <div className="report-kpi-box">
                 <span>Phòng đang hoạt động</span>
                 <strong>{formatInt(r01?.summary?.active_rooms)}</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Tổng đêm phòng / Đã bán / Còn trống</span>
-                <strong>
-                  {formatInt(r01?.summary?.total_room_nights)} /{' '}
-                  {formatInt(r01?.summary?.occupied_room_nights)} /{' '}
-                  {formatInt(r01?.summary?.available_room_nights)}
-                </strong>
+                <span>Đêm khả dụng</span>
+                <strong>{formatInt(r01?.summary?.total_room_nights)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Đêm có khách</span>
+                <strong>{formatInt(r01?.summary?.occupied_room_nights)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Đêm còn trống</span>
+                <strong>{formatInt(r01?.summary?.available_room_nights)}</strong>
               </div>
             </div>
 
@@ -485,10 +500,10 @@ export default function ReportsPage() {
                   <tr>
                     <th scope="col">Hạng phòng</th>
                     <th scope="col" className="report-num">
-                      Tổng đêm phòng
+                      Tổng đêm khả dụng
                     </th>
                     <th scope="col" className="report-num">
-                      Đêm đã bán
+                      Đêm đã sử dụng
                     </th>
                     <th scope="col" className="report-num">
                       Tỷ lệ lấp đầy
@@ -499,7 +514,7 @@ export default function ReportsPage() {
                   {r01Rows.length === 0 ? (
                     <tr>
                       <td colSpan={4} className="cell-muted">
-                        Chưa có dữ liệu công suất theo hạng phòng trong kỳ đã chọn.
+                        Chưa có dữ liệu tỷ lệ lấp đầy theo hạng phòng trong kỳ đã chọn.
                       </td>
                     </tr>
                   ) : (
@@ -528,15 +543,8 @@ export default function ReportsPage() {
                 <p className="panel-subtitle">
                   Tổng hợp doanh thu tiền phòng, dịch vụ, thuế và chỉ số giá bình quân theo hóa đơn phát hành.
                 </p>
-                <p
-                  style={{
-                    margin: '6px 0 0',
-                    fontSize: '0.84rem',
-                    color: '#2B6A7A',
-                    fontWeight: 500,
-                  }}
-                >
-                  Lưu ý: Doanh thu được tổng hợp theo thời điểm xuất hóa đơn, khác với mốc tính theo đêm ở của báo cáo công suất phòng.
+                <p className="report-note-muted">
+                  ⓘ Doanh thu tổng hợp theo ngày xuất hóa đơn, khác với mốc tính theo đêm của tỷ lệ lấp đầy.
                 </p>
               </div>
               <Tag tone={r02 ? 'success' : 'neutral'}>
@@ -544,29 +552,38 @@ export default function ReportsPage() {
               </Tag>
             </header>
 
-            <div className="report-grid-3" style={{ marginBottom: 14 }}>
+            <div className="report-mini-grid">
               <div className="report-kpi-box">
-                <span>Số hóa đơn / Tiền phòng / Dịch vụ</span>
-                <strong>
-                  {formatInt(r02?.summary?.invoice_count)} HĐ ·{' '}
-                  {formatMoneyVnd(r02?.summary?.room_revenue)} ·{' '}
-                  {formatMoneyVnd(r02?.summary?.service_revenue)}
-                </strong>
+                <span>Số hóa đơn</span>
+                <strong>{formatInt(r02?.summary?.invoice_count)} HĐ</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Doanh thu thuần / Thuế / Có thuế</span>
-                <strong>
-                  {formatMoneyVnd(r02?.summary?.net_revenue)} /{' '}
-                  {formatMoneyVnd(r02?.summary?.tax_amount)} /{' '}
-                  {formatMoneyVnd(r02?.summary?.gross_revenue)}
-                </strong>
+                <span>Doanh thu tiền phòng</span>
+                <strong>{formatMoneyVnd(r02?.summary?.room_revenue)}</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Giảm giá / Giá phòng TB / RevPAR</span>
-                <strong>
-                  -{formatMoneyVnd(r02?.summary?.discount_total)} ·{' '}
-                  {formatMoneyVnd(r02?.summary?.adr)} · {formatMoneyVnd(r02?.summary?.revpar)}
-                </strong>
+                <span>Doanh thu dịch vụ</span>
+                <strong>{formatMoneyVnd(r02?.summary?.service_revenue)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Doanh thu thuần</span>
+                <strong>{formatMoneyVnd(r02?.summary?.net_revenue)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Thuế VAT</span>
+                <strong>{formatMoneyVnd(r02?.summary?.tax_amount)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Doanh thu có thuế</span>
+                <strong>{formatMoneyVnd(r02?.summary?.gross_revenue)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Giá phòng TB (ADR)</span>
+                <strong>{formatMoneyVnd(r02?.summary?.adr)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>RevPAR</span>
+                <strong>{formatMoneyVnd(r02?.summary?.revpar)}</strong>
               </div>
             </div>
 
@@ -623,15 +640,8 @@ export default function ReportsPage() {
                 <p className="panel-subtitle">
                   Theo dõi tiền thực thu theo hình thức thanh toán, công nợ phải thu và chi phí phòng đang lưu trú.
                 </p>
-                <p
-                  style={{
-                    margin: '6px 0 0',
-                    fontSize: '0.84rem',
-                    color: '#2B6A7A',
-                    fontWeight: 500,
-                  }}
-                >
-                  Lưu ý: Báo cáo này phản ánh dòng tiền thực thu qua tiền mặt, chuyển khoản và công nợ phải thu, không phản ánh công suất phòng đang có khách ở.
+                <p className="report-note-muted">
+                  ⓘ Phản ánh dòng tiền thực thu qua tiền mặt, chuyển khoản và công nợ, không phản ánh tỷ lệ lấp đầy.
                 </p>
               </div>
               <Tag tone={r03 ? 'success' : 'neutral'}>
@@ -639,20 +649,22 @@ export default function ReportsPage() {
               </Tag>
             </header>
 
-            <div className="report-grid-2" style={{ marginBottom: 14 }}>
+            <div className="report-mini-grid">
               <div className="report-kpi-box">
-                <span>Tổng phải thu / Thực thu trong kỳ</span>
-                <strong>
-                  {formatMoneyVnd(r03?.summary?.billed_gross_total)} /{' '}
-                  {formatMoneyVnd(r03?.summary?.collected_total)}
-                </strong>
+                <span>Tổng phải thu</span>
+                <strong>{formatMoneyVnd(r03?.summary?.billed_gross_total)}</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Công nợ phải thu / Tạm tính phòng đang ở</span>
-                <strong>
-                  {formatMoneyVnd(r03?.summary?.outstanding_ar_balance)} /{' '}
-                  {formatMoneyVnd(r03?.summary?.unbilled_open_folio_total)}
-                </strong>
+                <span>Thực thu trong kỳ</span>
+                <strong>{formatMoneyVnd(r03?.summary?.collected_total)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Công nợ phải thu</span>
+                <strong>{formatMoneyVnd(r03?.summary?.outstanding_ar_balance)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Tạm tính phòng đang ở</span>
+                <strong>{formatMoneyVnd(r03?.summary?.unbilled_open_folio_total)}</strong>
               </div>
             </div>
 
@@ -736,19 +748,23 @@ export default function ReportsPage() {
               </Tag>
             </header>
 
-            <div className="report-grid-2" style={{ marginBottom: 14 }}>
+            <div className="report-mini-grid">
               <div className="report-kpi-box">
-                <span>Tổng đơn / Tỷ lệ hủy phòng / Tỷ lệ không đến</span>
-                <strong>
-                  {formatInt(r04?.summary?.total_reservations)} ·{' '}
-                  {formatPct(r04?.summary?.cancellation_rate_pct)} ·{' '}
-                  {formatPct(r04?.summary?.no_show_rate_pct)}
-                </strong>
+                <span>Tổng lượt đặt</span>
+                <strong>{formatInt(r04?.summary?.total_reservations)}</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Thời gian đặt trước TB / Số đêm ở TB</span>
+                <span>Tỷ lệ hủy phòng</span>
+                <strong>{formatPct(r04?.summary?.cancellation_rate_pct)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Tỷ lệ không đến</span>
+                <strong>{formatPct(r04?.summary?.no_show_rate_pct)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Đặt trước TB / Số đêm TB</span>
                 <strong>
-                  {formatDecimal(r04?.summary?.avg_lead_time_days, 'ngày')} /{' '}
+                  {formatDecimal(r04?.summary?.avg_lead_time_days, 'ngày')} ·{' '}
                   {formatDecimal(r04?.summary?.avg_length_of_stay_nights, 'đêm')}
                 </strong>
               </div>
@@ -830,26 +846,25 @@ export default function ReportsPage() {
               </Tag>
             </header>
 
-            <div className="report-grid-3" style={{ marginBottom: 14 }}>
+            <div className="report-mini-grid">
               <div className="report-kpi-box">
-                <span>Tổng đơn / Hoàn thành / Đang xử lý / Hủy</span>
+                <span>Tổng đơn dịch vụ</span>
+                <strong>{formatInt(r05?.summary?.total_orders)}</strong>
+              </div>
+              <div className="report-kpi-box">
+                <span>Hoàn thành / Đang xử lý</span>
                 <strong>
-                  {formatInt(r05?.summary?.total_orders)} /{' '}
                   {formatInt(r05?.summary?.completed_orders)} /{' '}
-                  {formatInt(r05?.summary?.in_progress_orders)} /{' '}
-                  {formatInt(r05?.summary?.cancelled_orders)}
+                  {formatInt(r05?.summary?.in_progress_orders)}
                 </strong>
               </div>
               <div className="report-kpi-box">
-                <span>Doanh thu dịch vụ hoàn thành</span>
+                <span>Doanh thu dịch vụ</span>
                 <strong>{formatMoneyVnd(r05?.summary?.total_service_sales)}</strong>
               </div>
               <div className="report-kpi-box">
-                <span>Thời gian xử lý TB / Tỷ lệ dùng dịch vụ</span>
-                <strong>
-                  {formatDecimal(r05?.summary?.avg_fulfillment_minutes, 'phút')} ·{' '}
-                  {formatPct(r05?.summary?.service_attach_rate_pct)}
-                </strong>
+                <span>Thời gian xử lý TB</span>
+                <strong>{formatDecimal(r05?.summary?.avg_fulfillment_minutes, 'phút')}</strong>
               </div>
             </div>
 

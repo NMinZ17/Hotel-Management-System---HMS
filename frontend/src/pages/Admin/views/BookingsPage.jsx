@@ -38,9 +38,14 @@ export default function BookingsPage() {
       setBanner({ type: '', text: '' });
     } catch (err) {
       setRows([]);
+      const rawMsg = err?.message || '';
+      const friendlyMsg =
+        err?.status === 503 || rawMsg.includes('PostgreSQL')
+          ? 'Không thể tải danh sách đặt phòng từ máy chủ. Vui lòng kiểm tra kết nối cơ sở dữ liệu.'
+          : rawMsg || 'Không thể tải danh sách đặt phòng từ máy chủ.';
       setBanner({
         type: 'warn',
-        text: err?.message || 'Không thể tải danh sách đặt phòng từ máy chủ.',
+        text: friendlyMsg,
       });
     } finally {
       setLoading(false);

@@ -5,7 +5,7 @@ import { count, money, optionsOf } from '../common/utils.js';
 import { roomTypeApi } from '../../../lib/api.js';
 
 const TYPE_STATUS = {
-  active: { label: 'Đang mở bán', tone: 'success' },
+  active: { label: 'Đang hoạt động', tone: 'success' },
   inactive: { label: 'Tạm ngưng', tone: 'neutral' },
 };
 
@@ -76,11 +76,11 @@ export default function RoomTypesPage() {
       stats: (list) => {
         const prices = list.map((r) => r.base_price).filter(Number.isFinite);
         return [
-          { label: 'Tổng loại phòng', value: list.length, note: `${count(list, (r) => r.status === 'active')} đang mở bán` },
+          { label: 'Tổng loại phòng', value: list.length, note: `${count(list, (r) => r.status === 'active')} đang hoạt động` },
           { label: 'Giá thấp nhất', value: prices.length ? money(Math.min(...prices)) : '--', note: 'Mỗi đêm' },
           { label: 'Giá cao nhất', value: prices.length ? money(Math.max(...prices)) : '--', note: 'Mỗi đêm' },
           {
-            label: 'Tổng phòng gắn loại',
+            label: 'Tổng số phòng',
             value: list.reduce((sum, r) => sum + r.active_room_count, 0),
             note: 'Phòng đang hoạt động',
           },
@@ -88,7 +88,7 @@ export default function RoomTypesPage() {
       },
       tabs: [
         { id: 'all', label: 'Tất cả', match: () => true },
-        { id: 'active', label: 'Đang mở bán', match: (r) => r.status === 'active' },
+        { id: 'active', label: 'Đang hoạt động', match: (r) => r.status === 'active' },
         { id: 'inactive', label: 'Tạm ngưng', match: (r) => r.status === 'inactive' },
       ],
       filters: [
