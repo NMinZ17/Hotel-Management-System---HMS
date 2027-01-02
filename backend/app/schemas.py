@@ -715,3 +715,39 @@ class EmployeeUpdateRequest(BaseModel):
         if value is None:
             return None
         return _check_not_weak_password(value, require_letter_and_digit=True)
+
+
+# ---- Integrated Grounded Chatbot (RBAC + Optional Gemini API) -----------
+
+
+class ChatHistoryItem(BaseModel):
+    role: Literal["user", "assistant"]
+    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+
+
+class ChatRequest(BaseModel):
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=600)]
+    history: list[ChatHistoryItem] = Field(default_factory=list, max_length=6)
+
+
+class ChatSourceOut(BaseModel):
+    type: str
+    name: str
+    reference: str
+
+
+class ChatResponseOut(BaseModel):
+    answer: str
+    intent: str
+    mode: Literal["gemini", "grounded_fallback", "guard"]
+    role_scope: str
+    sources: list[ChatSourceOut]
+    suggestions: list[str] = Field(default_factory=list)
+
+
+class ChatStatusOut(BaseModel):
+    enabled: bool = True
+    gemini_configured: bool
+    gemini_model: str
+    role_scope: str
+    suggestions: list[str] = Field(default_factory=list)

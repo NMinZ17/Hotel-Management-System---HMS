@@ -12,6 +12,7 @@ import AdminApp from './pages/Admin/AdminPages';
 import StaffPages from './pages/staff/StaffPages';
 import './App.css';
 import SiteFooter from './pages/guest/SiteFooter';
+import ChatWidget from './components/common/ChatWidget';
 
 const getCurrentUser = () => {
   try {
@@ -238,6 +239,7 @@ function App() {
           <Route path="/" element={<Navigate to="/rooms" replace />} />
           <Route path="*" element={<Navigate to="/rooms" replace />} />
         </Routes>
+        <ChatWidget />
       </Router>
     </AuthProvider>
   );

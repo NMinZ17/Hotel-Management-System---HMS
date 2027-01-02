@@ -253,4 +253,10 @@ export const reportApi = {
   getOperationsCsat: (params) => apiClient.get('/api/v1/reports/r06-operations-csat', { params }),
 };
 
+// 8. API Trợ lý Chatbot tích hợp (RBAC + dữ liệu HMS thật + tùy chọn Gemini)
+export const chatApi = {
+  getStatus: () => apiClient.get('/api/chat/status'),
+  sendMessage: (payload) => apiClient.post('/api/chat', payload),
+};
+
 export default apiClient;

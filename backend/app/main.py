@@ -7,6 +7,7 @@ from fastapi.responses import JSONResponse, RedirectResponse
 from app.config import Settings
 from app.routers.admin_crud import router as admin_crud_router
 from app.routers.auth import router as auth_router
+from app.routers.chat import router as chat_router
 from app.routers.operations import router as operations_router
 from app.routers.reports import alias_router as reports_alias_router
 from app.routers.reports import router as reports_router
@@ -17,7 +18,7 @@ from app.routers.stays import router as stays_router
 logger = logging.getLogger(__name__)
 
 _READONLY_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
-_READONLY_ALLOWED_PATHS = frozenset({"/api/auth/login", "/api/auth/logout"})
+_READONLY_ALLOWED_PATHS = frozenset({"/api/auth/login", "/api/auth/logout", "/api/chat"})
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -118,6 +119,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     application.include_router(reservations_router)
     application.include_router(stays_router)
     application.include_router(operations_router)
+    application.include_router(chat_router)
     application.include_router(reports_router)
     application.include_router(reports_alias_router)
     return application

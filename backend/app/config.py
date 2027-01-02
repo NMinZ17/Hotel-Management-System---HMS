@@ -34,6 +34,10 @@ class Settings:
     smtp_use_tls: bool = True
     require_email_otp: bool | None = None
     rate_limit_otp_per_min: int = 5
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+    gemini_timeout_seconds: float = 10.0
+    rate_limit_chat_per_min: int = 20
 
     @property
     def is_production(self) -> bool:
@@ -42,6 +46,10 @@ class Settings:
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host.strip())
+
+    @property
+    def gemini_configured(self) -> bool:
+        return bool(self.gemini_api_key.strip())
 
     @property
     def is_email_otp_required(self) -> bool:
@@ -79,6 +87,14 @@ class Settings:
             ),
             rate_limit_otp_per_min=max(
                 0, int(os.getenv("HMS_RATE_LIMIT_OTP_PER_MIN", "5"))
+            ),
+            gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            gemini_timeout_seconds=max(
+                2.0, min(30.0, float(os.getenv("GEMINI_TIMEOUT_SECONDS", "10")))
+            ),
+            rate_limit_chat_per_min=max(
+                0, int(os.getenv("HMS_RATE_LIMIT_CHAT_PER_MIN", "20"))
             ),
             cors_origins=(
                 tuple(origin.strip() for origin in origins.split(",") if origin.strip())
