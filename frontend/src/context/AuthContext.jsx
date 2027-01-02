@@ -1,14 +1,29 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 const AuthContext = createContext(null);
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(() => {
     const savedUser = localStorage.getItem('user');
-    return savedUser ? JSON.parse(savedUser) : null;
+    if (!savedUser) return null;
+    try {
+      return JSON.parse(savedUser);
+    } catch {
+      localStorage.removeItem('user');
+      return null;
+    }
   });
 
   const [token, setToken] = useState(() => localStorage.getItem('token') || null);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+      setToken(null);
+    };
+    window.addEventListener('hms:auth-expired', handleExpired);
+    return () => window.removeEventListener('hms:auth-expired', handleExpired);
+  }, []);
 
   const loginSuccess = (userData, accessToken) => {
     setUser(userData);
@@ -34,3 +49,5 @@ export function AuthProvider({ children }) {
 }
 
 export const useAuth = () => useContext(AuthContext);
+
+// HMS-W3-THU: synced auth payload & session state

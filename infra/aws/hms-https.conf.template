@@ -1,0 +1,104 @@
+# HMS VM1 NGINX Production HTTPS Configuration Template (AWS EC2)
+# Variables replaced by setup-vm1-web.sh: __DOMAIN__, __VM2_PRIVATE_IP__
+
+limit_req_zone $binary_remote_addr zone=hms_auth_limit:10m rate=10r/m;
+limit_req_zone $binary_remote_addr zone=hms_api_limit:10m rate=60r/m;
+
+server {
+    listen 80 default_server;
+    listen [::]:80 default_server;
+    server_name __DOMAIN__ _;
+
+    server_tokens off;
+
+    # Allow Let's Encrypt ACME HTTP-01 renewal challenges
+    location /.well-known/acme-challenge/ {
+        root /var/www/certbot;
+    }
+
+    # Redirect all plain HTTP traffic to HTTPS (301 Permanent)
+    location / {
+        return 301 https://__DOMAIN__$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2;
+    listen [::]:443 ssl http2;
+    server_name __DOMAIN__;
+
+    server_tokens off;
+    client_max_body_size 1m;
+
+    # Let's Encrypt TLS certificates (auto-renewed by certbot.timer)
+    ssl_certificate /etc/letsencrypt/live/__DOMAIN__/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/__DOMAIN__/privkey.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    ssl_prefer_server_ciphers on;
+    ssl_session_cache shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    # Security Headers (OWASP / Pentest Checklist hardening)
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+    add_header X-Frame-Options "DENY" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+    add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+    add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: https:; frame-src https://www.openstreetmap.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self';" always;
+
+    root /var/www/hms/current;
+    index index.html;
+
+    access_log /var/log/nginx/hms-access.log;
+    error_log /var/log/nginx/hms-error.log warn;
+
+    # Compression
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css application/json application/javascript text/xml application/xml text/javascript image/svg+xml;
+
+    # Long-term immutable caching for Vite fingerprinted assets
+    location /assets/ {
+        try_files $uri =404;
+        expires 30d;
+        add_header Cache-Control "public, immutable";
+    }
+
+    # Strict rate-limiting on authentication endpoints (anti brute-force)
+    location ^~ /api/auth/ {
+        limit_req zone=hms_auth_limit burst=10 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://__VM2_PRIVATE_IP__:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 30s;
+        proxy_read_timeout 30s;
+    }
+
+    # General API reverse proxy to VM2 private IP
+    location /api/ {
+        limit_req zone=hms_api_limit burst=30 nodelay;
+        limit_req_status 429;
+
+        proxy_pass http://__VM2_PRIVATE_IP__:8000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # SPA fallback for React Router deep URLs (/admin, /staff/*, /rooms, /booking...)
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

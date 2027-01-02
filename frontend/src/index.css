@@ -1,111 +1,110 @@
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  color-scheme: light;
+  --hotel-bg: #f4f2ee;           
+  --hotel-surface: #ffffff;      
+  --hotel-surface-alt: #f9f7f3; 
+  --hotel-text: #1c1917;
+  --hotel-text-heading: #0f1115;
+  --hotel-muted: #6b655c;
+  --hotel-border: #e4ded2;
+  --hotel-input-bg: #ffffff;
+  --hotel-input-text: #1c1917;
+  --hotel-input-border: #d1c9bc;
 
-  --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --mono: ui-monospace, Consolas, monospace;
+  /* Chủ đạo: Đen Obsidian + Vàng kim + Nâu Espresso */
+  --hotel-dark: #111318;
+  --hotel-brown: #5c432c;
+  --hotel-brown-hover: #473321;
+  --hotel-gold: #c5a059;
+  --hotel-gold-hover: #b08b43;
+  --hotel-beige: #efe9dc;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
-  color-scheme: light dark;
-  color: var(--text);
-  background: var(--bg);
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
+  /* Trạng thái */
+  --status-success-bg: #dcfce7;
+  --status-success-text: #166534;
+  --status-warning-bg: #fef3c7;
+  --status-warning-text: #92400e;
+  --status-danger-bg: #fee2e2;
+  --status-danger-text: #b91c1c;
 
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
+  --hotel-shadow: 0 4px 18px rgba(17, 19, 24, 0.06);
+  --hotel-shadow-lg: 0 14px 36px rgba(17, 19, 24, 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
+    color-scheme: dark;
+    --hotel-bg: #121316;
+    --hotel-surface: #1b1d22;
+    --hotel-surface-alt: #24272e;
+    --hotel-text: #f3f1ec;
+    --hotel-text-heading: #faf8f5;
+    --hotel-muted: #a39d92;
+    --hotel-border: #2f323b;
+    --hotel-input-bg: #24272e;
+    --hotel-input-text: #faf8f5;
+    --hotel-input-border: #3d414d;
 
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    --hotel-dark: #0a0b0d;
+    --hotel-brown: #8a6642;
+    --hotel-brown-hover: #a07951;
+    --hotel-gold: #d4b26f;
+    --hotel-gold-hover: #c5a059;
+    --hotel-beige: #2a2620;
+
+    --status-success-bg: rgba(22, 163, 74, 0.18);
+    --status-success-text: #4ade80;
+    --status-warning-bg: rgba(217, 119, 6, 0.2);
+    --status-warning-text: #fbbf24;
+    --status-danger-bg: rgba(220, 38, 38, 0.18);
+    --status-danger-text: #f87171;
+
+    --hotel-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+    --hotel-shadow-lg: 0 16px 40px rgba(0, 0, 0, 0.6);
   }
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
 }
 
 body {
-  margin: 0;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: var(--hotel-bg);
+  color: var(--hotel-text);
+  line-height: 1.55;
+  transition: background-color 0.2s ease, color 0.2s ease;
 }
 
 #root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
+  width: 100%;
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
 }
 
-h1,
-h2 {
-  font-family: var(--heading);
-  font-weight: 500;
-  color: var(--text-h);
+h1, h2, h3, h4 {
+  color: var(--hotel-text-heading);
 }
 
-h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
-}
-h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
-}
-p {
-  margin: 0;
+input, select, textarea {
+  background-color: var(--hotel-input-bg);
+  color: var(--hotel-input-text);
+  border: 1px solid var(--hotel-input-border);
+  border-radius: 6px;
+  font-family: inherit;
+  height: 40px;
+  padding: 0 12px;
 }
 
-code,
-.counter {
-  font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
+input:focus, select:focus, textarea:focus {
+  outline: none;
+  border-color: var(--hotel-gold);
 }
 
-code {
-  font-size: 15px;
-  line-height: 135%;
-  padding: 4px 8px;
-  background: var(--code-bg);
+input[type='date']::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  opacity: 0.85;
 }

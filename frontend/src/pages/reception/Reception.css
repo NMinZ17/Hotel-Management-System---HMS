@@ -1,0 +1,116 @@
+.reception-panel {
+  background-color: #ffffff;
+  border: 1px solid var(--border-color, #d1d5db);
+  border-radius: 8px;
+  padding: 20px;
+  margin-bottom: 20px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+}
+
+.reception-search-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.reception-input {
+  padding: 8px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 5px;
+  font-size: 14px;
+  background-color: #ffffff;
+}
+
+.reception-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  background: #ffffff;
+}
+
+.reception-table th {
+  background-color: #f1f5f9;
+  border-bottom: 2px solid #cbd5e1;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.reception-table td {
+  border-bottom: 1px solid #e2e8f0;
+  padding: 10px 12px;
+  font-size: 14px;
+}
+
+.reception-detail-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+
+.reception-action-box {
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background-color: #f8fafc;
+  margin-bottom: 16px;
+}
+
+.reception-checkout-box {
+  padding: 16px;
+  border-radius: 6px;
+  border: 1px solid #fed7aa;
+  background-color: #fff7ed;
+}
+
+.reception-payment-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr auto;
+  gap: 10px;
+  align-items: end;
+}
+
+@media (max-width: 768px) {
+  .reception-payment-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.rc-btn {
+  padding: 8px 14px;
+  border: none;
+  border-radius: 5px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rc-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rc-btn-primary { background-color: #2563eb; color: #ffffff; }
+.rc-btn-success { background-color: #16a34a; color: #ffffff; }
+.rc-btn-danger  { background-color: #dc2626; color: #ffffff; }
+
+.rc-alert {
+  padding: 12px 14px;
+  border-radius: 6px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+
+.rc-alert-error   { background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; }
+.rc-alert-success { background: #f0fdf4; border: 1px solid #bbf7d0; color: #15803d; }
+.rc-alert-warning { background: #fffbeb; border: 1px solid #fde68a; color: #b45309; }
+
+.rc-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
