@@ -10,7 +10,7 @@ const SLIDES = [
     subtitle: 'Không gian tinh tế giữa lòng Hà Nội với dịch vụ tận tâm.',
   },
   {
-    image: '/images/room_slider.png',
+    image: '/images/room_slider.jpg',
     position: 'center 75%',
     tag: 'PHÒNG NGHỈ & SUITES',
     title: 'Thiết kế tinh tế, tiện nghi trọn vẹn',
