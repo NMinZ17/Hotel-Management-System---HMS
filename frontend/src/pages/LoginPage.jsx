@@ -90,11 +90,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
-  };
-
   const validateForm = () => {
     if (!formData.email.trim()) return 'Vui lòng nhập email.';
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
