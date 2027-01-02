@@ -151,7 +151,8 @@ def register_complete(body: RegisterWithOtpRequest, request: Request) -> UserOut
 def register(body: RegisterRequest, request: Request) -> UserOut:
     settings = request.app.state.settings
     if settings.is_email_otp_required:
-        raise forbidden(
+        raise ApiError(
+            403,
             "OTP_REQUIRED",
             "Hệ thống yêu cầu xác minh mã OTP qua email. Vui lòng dùng /api/auth/register/send-otp và /api/auth/register/complete.",
         )
