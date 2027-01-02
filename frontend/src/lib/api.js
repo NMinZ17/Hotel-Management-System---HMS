@@ -72,6 +72,7 @@ apiClient.interceptors.response.use(
     if (status === 401) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      window.dispatchEvent(new Event('hms:auth-expired'));
       return Promise.reject({
         type: 'AUTH_ERROR',
         status,
@@ -166,7 +167,7 @@ export const reservationApi = {
   create: (payload) => apiClient.post('/api/reservations', payload),
   getMyReservations: () => apiClient.get('/api/reservations/mine'),
   getById: (id) => apiClient.get(`/api/reservations/${id}`),
-  cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
+  cancel: (id, reason) => apiClient.post(`/api/reservations/${id}/cancel`, reason ? { reason } : undefined),
   checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
   payDeposit: (id, payload) => apiClient.post(`/api/reservations/${id}/deposit`, payload),
 };
