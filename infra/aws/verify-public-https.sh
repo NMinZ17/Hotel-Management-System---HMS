@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # End-to-end public HTTPS, API, security headers and RBAC verification script for Bonus +5 evidence.
 # Usage:
-#   bash infra/aws/verify-public-https.sh https://hms-nminz.duckdns.org
+#   bash infra/aws/verify-public-https.sh https://hms-project.id.vn
 set -euo pipefail
 
 BASE_URL="${1:?Usage: $0 https://<your-domain>}"

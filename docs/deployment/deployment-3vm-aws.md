@@ -10,14 +10,14 @@ Tài liệu này mô tả kiến trúc, thông tin hạ tầng thực tế, hư�
 
 ```mermaid
 flowchart LR
-    Client["Client / Trình duyệt"] -->|"HTTPS :443 (TLS Let's Encrypt)"| VM1["VM1: hms-vm1-web\nNGINX + React Dist\nElastic IP: 65.1.186.2\nhms-project.duckdns.org"]
+    Client["Client / Trình duyệt"] -->|"HTTPS :443 (TLS Let's Encrypt)"| VM1["VM1: hms-vm1-web\nNGINX + React Dist\nElastic IP: 65.1.186.2\nhms-project.id.vn"]
     VM1 -->|"Proxy /api/ -> HTTP :8000"| VM2["VM2: hms-vm2-api\nFastAPI (hms-backend.service)\nPrivate IP: 172.31.2.246"]
     VM2 -->|"PostgreSQL :5432"| VM3["VM3: hms-vm3-db\nPostgreSQL (hms_prod)\nPrivate IP: 172.31.6.29"]
 ```
 
 | Máy ảo | Tên Instance | Vai trò | IP / Domain | Port & Security Group |
 |---|---|---|---|---|
-| **VM1** | `hms-vm1-web` | Frontend React (`/home/ubuntu/hms/frontend/dist`) + NGINX Reverse Proxy | Elastic IP: `65.1.186.2`<br>Domain: `https://hms-project.duckdns.org` | `launch-wizard-1` (`sg-0458099ac215e5e9c`)<br>Mở `80`, `443`, `22` ra `0.0.0.0/0` |
+| **VM1** | `hms-vm1-web` | Frontend React (`/home/ubuntu/hms/frontend/dist`) + NGINX Reverse Proxy | Elastic IP: `65.1.186.2`<br>Domain: `https://hms-project.id.vn` | `launch-wizard-1` (`sg-0458099ac215e5e9c`)<br>Mở `80`, `443`, `22` ra `0.0.0.0/0` |
 | **VM2** | `hms-vm2-api` | Backend FastAPI (`systemd`: `hms-backend.service`, `/home/ubuntu/hms/backend`) | Public IP (SSH): `15.207.55.76`<br>Private IP: `172.31.2.246` | `launch-wizard-2` (`sg-08619cd9cac65dc74`)<br>Port `8000` **chỉ mở cho `sg-0458099ac215e5e9c` (VM1)**, kèm `22` (SSH) |
 | **VM3** | `hms-vm3-db` | PostgreSQL Database (`hms_prod`) | Private IP: `172.31.6.29` | `launch-wizard-3` (`sg-04bd372f461e5544e`)<br>Port `5432` **chỉ mở cho `sg-08619cd9cac65dc74` (VM2)**, kèm `22` (SSH) |
 
@@ -29,10 +29,10 @@ flowchart LR
 ## 2. Hướng dẫn cho Thành viên Nhóm Kiểm tra Nhanh
 
 ### 2.1. Kiểm tra trực tiếp trên trình duyệt (không cần cài đặt)
-- **Trang chủ / Đặt phòng (Guest):** `https://hms-project.duckdns.org`
-- **Đăng nhập:** `https://hms-project.duckdns.org/login`
-- **Khu vực Quản trị (Admin):** `https://hms-project.duckdns.org/admin`
-- **Khu vực Nhân viên (Staff):** `https://hms-project.duckdns.org/staff`
+- **Trang chủ / Đặt phòng (Guest):** `https://hms-project.id.vn`
+- **Đăng nhập:** `https://hms-project.id.vn/login`
+- **Khu vực Quản trị (Admin):** `https://hms-project.id.vn/admin`
+- **Khu vực Nhân viên (Staff):** `https://hms-project.id.vn/staff`
 
 **5 tài khoản mẫu đã kích hoạt scrypt hash trên `hms_prod`:**
 - `admin@hms.example` (`ADMIN`)
@@ -59,7 +59,7 @@ flowchart LR
   ```bash
   sudo nginx -t
   sudo systemctl status nginx --no-pager
-  curl -sI https://hms-project.duckdns.org/admin | head -n 5
+  curl -sI https://hms-project.id.vn/admin | head -n 5
   ```
 - **Trên VM2 (`hms-vm2-api`):**
   ```bash
@@ -69,7 +69,7 @@ flowchart LR
   ```
 - **Kiểm tra từ bên ngoài qua HTTPS Reverse Proxy:**
   ```bash
-  curl -s https://hms-project.duckdns.org/api/health
+  curl -s https://hms-project.id.vn/api/health
   ```
 
 ---

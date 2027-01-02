@@ -1,6 +1,6 @@
 # Hướng dẫn vận hành VM1 (NGINX Reverse Proxy & Frontend Build)
 
-> **Tài liệu hạ tầng AWS 3 VM (HTTPS / Pentest-ready):** Xem chi tiết IP, Security Group, domain `https://hms-project.duckdns.org` và quy trình vận hành thực tế tại [`deployment-3vm-aws.md`](deployment-3vm-aws.md) kèm cấu hình mẫu [`infra/nginx/hms-aws-https.conf`](../../infra/nginx/hms-aws-https.conf).
+> **Tài liệu hạ tầng AWS 3 VM (HTTPS / Pentest-ready):** Xem chi tiết IP, Security Group, domain `https://hms-project.id.vn` và quy trình vận hành thực tế tại [`deployment-3vm-aws.md`](deployment-3vm-aws.md) kèm cấu hình mẫu [`infra/nginx/hms-aws-https.conf`](../../infra/nginx/hms-aws-https.conf).
 
 Tài liệu này hướng dẫn cách dựng, cấu hình, kiểm tra và vận hành NGINX trên **VM1** (áp dụng cho cả môi trường giả lập Docker `vm1` và Cloud VM1 thực tế) để phục vụ bản build React (`frontend/dist`) và reverse proxy `/api/` sang **VM2** (`vm2:8000`).
 

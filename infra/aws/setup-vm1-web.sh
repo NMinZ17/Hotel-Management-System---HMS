@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # First-time setup script for AWS EC2 hms-vm1-web (NGINX + HTTPS Let's Encrypt + React Frontend)
 # Usage:
-#   sudo HMS_DOMAIN="hms-nminz.duckdns.org" \
+#   sudo HMS_DOMAIN="hms-project.id.vn" \
 #        CERTBOT_EMAIL="your-email@example.com" \
 #        VM2_PRIVATE_IP="172.31.x.x" \
 #        bash setup-vm1-web.sh
@@ -9,7 +9,7 @@ set -euo pipefail
 
 REPO_URL="${REPO_URL:-https://github.com/NMinZ17/Hotel-Management-System---HMS.git}"
 REPO_BRANCH="${REPO_BRANCH:-merge}"
-HMS_DOMAIN="${HMS_DOMAIN:?Set HMS_DOMAIN (e.g. hms-nminz.duckdns.org)}"
+HMS_DOMAIN="${HMS_DOMAIN:?Set HMS_DOMAIN (e.g. hms-project.id.vn)}"
 CERTBOT_EMAIL="${CERTBOT_EMAIL:?Set CERTBOT_EMAIL for Lets Encrypt notifications}"
 VM2_PRIVATE_IP="${VM2_PRIVATE_IP:?Set VM2_PRIVATE_IP (private IPv4 of hms-vm2-api)}"
 
