@@ -46,6 +46,14 @@ class PureDepositAndOtpTests(unittest.TestCase):
             Decimal("0.00"),
         )
 
+    def test_deposit_refund_requires_at_least_3_days_before_checkin(self):
+        ref_today = date(2027, 1, 2)
+        self.assertTrue(deposit_service.is_deposit_refundable(date(2027, 1, 5), ref_today))
+        self.assertTrue(deposit_service.is_deposit_refundable(date(2027, 1, 6), ref_today))
+        self.assertFalse(deposit_service.is_deposit_refundable(date(2027, 1, 4), ref_today))
+        self.assertFalse(deposit_service.is_deposit_refundable(date(2027, 1, 2), ref_today))
+        self.assertFalse(deposit_service.is_deposit_refundable(None, ref_today))
+
     def test_summarize_deposits_states(self):
         total = Decimal("1000000.00")
         unpaid = deposit_service.summarize_deposits(total, [], "CONFIRMED")

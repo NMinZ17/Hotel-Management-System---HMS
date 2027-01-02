@@ -1,26 +1,7 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import './guest-ui.css';
 import PolicyTag from '../../components/common/PolicyTag';
-
-function Policy({ title, children }) {
-  const ref = useRef(null);
-  return (
-    <>
-      <button type="button" className="f-policy" onClick={() => ref.current.showModal()}>
-        {title}
-      </button>
-      <dialog ref={ref} className="f-dialog"
-        onClick={(e) => e.target === ref.current && ref.current.close()}>
-        <div className="f-dialog-body">
-          <h3>{title}</h3>
-          {children}
-          <button type="button" className="f-close" onClick={() => ref.current.close()}>Đóng</button>
-        </div>
-      </dialog>
-    </>
-  );
-}
 
 export default function SiteFooter() {
   const [policy, setPolicy] = useState(null);
@@ -34,7 +15,7 @@ export default function SiteFooter() {
             <ul>
               <li><a href="https://maps.app.goo.gl/A2yJQgCvWc2qQipp6" target="_blank" rel="noopener noreferrer">334 Nguyễn Trãi, Thanh Xuân, Hà Nội</a></li>
               <li>Hotline: <a href="tel:0240000000">024 0000 000</a></li>
-              <li>Email: <a href="mailto:info@hmsdemohotel.vn">hmshotel.info@gmail.com</a></li>
+              <li>Email: <a href="mailto:hmshotel.info@gmail.com">hmshotel.info@gmail.com</a></li>
               <li>Múi giờ: Asia/Ho_Chi_Minh</li>
             </ul>
             <div className="footer-socials">

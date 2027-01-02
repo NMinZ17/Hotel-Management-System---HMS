@@ -71,7 +71,7 @@ CREATE TABLE guest (
     email VARCHAR(254),
     CONSTRAINT ck_guest_phone_vietnam CHECK (
         phone IS NULL OR (
-            phone ~ '^(0|\+84)([0-9 .()-]*[0-9]){9}$'
+            phone ~ '^(0|\+84)([ .()-]*[0-9]){9}$'
             AND length(phone) BETWEEN 10 AND 20
         )
     )

@@ -12,10 +12,10 @@ import AdminApp from './pages/Admin/AdminPages';
 import StaffPages from './pages/staff/StaffPages';
 import './App.css';
 import SiteFooter from './pages/guest/SiteFooter';
+import ChatWidget from './components/common/ChatWidget';
 import AOS from 'aos';
 import 'aos/dist/aos.css';
 import ClickEffect from './components/common/ClickEffect';
-import ChatWidget from './components/common/ChatWidget';
 
 const getCurrentUser = () => {
   try {

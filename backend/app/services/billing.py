@@ -214,7 +214,7 @@ def _load_folio_header(connection, folio_id: int, lock: bool = False) -> dict | 
 
 def get_folio(connection, folio_id: int, user: CurrentUser) -> dict:
     header = _load_folio_header(connection, folio_id)
-    if header is None or (not user.is_staff and header["booked_by_guest_id"] != user.guest_id):
+    if header is None or (not user.is_billing_staff and header["booked_by_guest_id"] != user.guest_id):
         raise not_found("FOLIO_NOT_FOUND", "Không tìm thấy folio.")
 
     totals = calculate_folio_totals(connection, folio_id)
@@ -263,7 +263,7 @@ def get_invoice(connection, invoice_id: int, user: CurrentUser) -> dict:
         """,
         (invoice_id,),
     ).fetchone()
-    if row is None or (not user.is_staff and row["booked_by_guest_id"] != user.guest_id):
+    if row is None or (not user.is_billing_staff and row["booked_by_guest_id"] != user.guest_id):
         raise not_found("INVOICE_NOT_FOUND", "Không tìm thấy hóa đơn.")
     return build_invoice_out(connection, row)
 

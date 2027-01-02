@@ -122,14 +122,16 @@ def send_register_otp(body: SendRegisterOtpRequest, request: Request) -> SendReg
     with get_tx(request) as connection:
         result, otp_code = prepare_register_otp(connection, body.email, settings)
     # Gửi SMTP ngoài transaction DB để không giữ kết nối PostgreSQL khi chờ mạng
+    internal_delivery = "ACCEPTED"
     if otp_code is not None:
-        delivery = send_email_message(settings, result["email"], otp_code)
-        result["delivery"] = delivery
-        if delivery == "DEV_LOG" and not settings.is_production:
+        internal_delivery = send_email_message(settings, result["email"], otp_code)
+        if internal_delivery == "DEV_LOG" and not settings.is_production:
             result["dev_otp"] = otp_code
+    # Giữ đồng nhất delivery="ACCEPTED" trong response để tránh lộ email đã tồn tại (user enumeration)
+    result["delivery"] = "ACCEPTED"
     security_logger.info(
         "AUTH_REGISTER_OTP_SENT delivery=%s ip=%s",
-        result["delivery"],
+        internal_delivery,
         ip,
     )
     return SendRegisterOtpOut(**result)

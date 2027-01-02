@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
-import OtpScreen from '../components/common/OtpScreen';
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -45,7 +44,7 @@ export default function LoginPage() {
           setOtpRequired(res.data.otp_required || import.meta.env.DEV);
         }
       })
-      .catch(() => {});
+      .catch(() => { });
   }, []);
 
   useEffect(() => {
@@ -158,7 +157,9 @@ export default function LoginPage() {
           phone: formData.phone.trim(),
           password: formData.password,
         });
-        setMode('otp');
+        setSuccessMsg('Đăng ký tài khoản thành công. Vui lòng đăng nhập.');
+        setMode('login');
+        setFormData((prev) => ({ ...prev, password: '', confirm_password: '' }));
       }
     } catch (err) {
       setErrorMsg(err.message || 'Không thể xác thực tài khoản.');
@@ -168,7 +169,7 @@ export default function LoginPage() {
   };
 
   const handleLogout = () => {
-    authApi.logout().catch(() => {});
+    authApi.logout().catch(() => { });
     logout();
     setCurrentUser(null);
     setSuccessMsg('Đã đăng xuất khỏi hệ thống.');
@@ -185,20 +186,6 @@ export default function LoginPage() {
     color: 'var(--hotel-input-text)',
   };
 
-  if (mode === 'otp') {
-    return (
-      <OtpScreen
-        email={formData.email.trim()}
-        onBack={() => setMode('register')}
-        onSuccess={() => {
-          setMode('login');
-          setSuccessMsg('Đăng ký thành công. Vui lòng đăng nhập.');
-          setFormData((prev) => ({ ...prev, password: '', confirm_password: '' }));
-        }}
-      />
-    );
-  }
-
   return (
     <div
       style={{
@@ -206,7 +193,7 @@ export default function LoginPage() {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        background: "linear-gradient(rgba(15,17,21,.6), rgba(15,17,21,.6)), url('/images/view_ngoai.jpg') center / cover",
+        background: 'linear-gradient(135deg, #f9f4e8 0%, #e9dcc3 100%)',
         padding: 20,
       }}
     >
@@ -225,28 +212,23 @@ export default function LoginPage() {
       >
         <div style={{ textAlign: 'center', marginBottom: 24 }}>
           <Link to="/rooms" style={{ textDecoration: 'none' }}>
-            <img
-              src="/logo_hms.jpg"
-              alt="HMS Hotel"
-              width="80"
-              height="80"
+            <div
               style={{
-                borderRadius: '50%',
-                objectFit: 'contain',
-                backgroundColor: '#fff',
-                padding: 8,
+                display: 'inline-block',
                 border: '1.5px solid var(--hotel-gold)',
+                color: 'var(--hotel-gold)',
+                padding: '4px 10px',
+                fontSize: 12,
+                fontWeight: 700,
+                letterSpacing: 1.5,
+                marginBottom: 8,
               }}
-            />
-            <p style={{ margin: '12px 0 4px', fontSize: 12, letterSpacing: 3, color: 'var(--hotel-gold)' }}>
-              {mode === 'login' ? 'CHÀO MỪNG BẠN TRỞ LẠI CÙNG HMS' : 'LẦN ĐẦU GHÉ THĂM, CHÚNG MÌNH MUỐN BIẾT THÊM VỀ BẠN'}
-            </p>
-            <p style={{ fontFamily: 'var(--font-serif)', fontSize: 12, margin: 0, color: 'var(--hotel-text-heading)' }}>
-              {mode === 'login' ? 'HMS vẫn luôn chờ bạn đó.' : 'Chạm logo nếu bạn muốn quay lại tìm hiểu thêm về HMS trước khi đăng ký nhé.'}
-            </p>
-            <p style={{ fontSize: 14, color: 'var(--hotel-muted)' }}>
-              {mode === 'login' ? 'Đăng nhập để đặt phòng.' : 'Tạo tài khoản mới.'}
-            </p>
+            >
+              HMS
+            </div>
+            <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, margin: 0, color: 'var(--hotel-text-heading)' }}>
+              {mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
+            </h1>
           </Link>
         </div>
 
@@ -291,7 +273,7 @@ export default function LoginPage() {
             <>
               <div style={{ marginBottom: 14 }}>
                 <label htmlFor="full_name" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                  Họ và tên
+                  Họ và tên <span style={{ color: '#ef4444' }}>*</span>
                 </label>
                 <input id="full_name" name="full_name" type="text" value={formData.full_name} onChange={handleChange} disabled={submitting} placeholder="Nguyễn Văn A" style={inputStyle} />
               </div>
@@ -307,7 +289,7 @@ export default function LoginPage() {
 
           <div style={{ marginBottom: 14 }}>
             <label htmlFor="email" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-              Email
+              Email <span style={{ color: '#ef4444' }}>*</span>
             </label>
             <div style={{ display: 'flex', gap: 8 }}>
               <input
@@ -368,7 +350,7 @@ export default function LoginPage() {
 
           <div style={{ marginBottom: 14 }}>
             <label htmlFor="password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-              Mật khẩu
+              Mật khẩu <span style={{ color: '#ef4444' }}>*</span>
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -399,17 +381,12 @@ export default function LoginPage() {
                 {showPassword ? '🙈' : '👁'}
               </button>
             </div>
-            {mode === 'register' && (
-              <small style={{ display: 'block', marginTop: 6, color: 'var(--hotel-muted)' }}>
-                Ít nhất 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.
-              </small>
-            )}
           </div>
 
           {mode === 'register' && (
             <div style={{ marginBottom: 18 }}>
               <label htmlFor="confirm_password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                Xác nhận mật khẩu
+                Xác nhận mật khẩu <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input
                 id="confirm_password"

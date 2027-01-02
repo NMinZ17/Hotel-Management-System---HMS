@@ -6,8 +6,17 @@ from decimal import Decimal, ROUND_HALF_UP
 from app.errors import ApiError, conflict, invalid, not_found
 
 DEPOSIT_RATE = Decimal("0.30")  # 30% tổng tiền đơn đặt phòng
+REFUND_MIN_DAYS_BEFORE_CHECKIN = 3
 MONEY_Q = Decimal("0.01")
 HOTEL_TZ = timezone(timedelta(hours=7))
+
+
+def is_deposit_refundable(earliest_check_in: date | None, today_value: date | None = None) -> bool:
+    """Refund paid deposit only when cancelled at least 3 days before check-in."""
+    if earliest_check_in is None:
+        return False
+    ref_today = today_value or datetime.now(HOTEL_TZ).date()
+    return (earliest_check_in - ref_today).days >= REFUND_MIN_DAYS_BEFORE_CHECKIN
 
 
 def _q(amount: Decimal) -> Decimal:
@@ -251,8 +260,7 @@ def settle_deposits_on_cancel(
         "DELETE FROM reservation_deposit WHERE reservation_id = %s AND status = 'PENDING'",
         (reservation_id,),
     )
-    today_vn = datetime.now(HOTEL_TZ).date()
-    new_status = "REFUNDED" if (earliest_check_in is not None and today_vn < earliest_check_in) else "FORFEITED"
+    new_status = "REFUNDED" if is_deposit_refundable(earliest_check_in) else "FORFEITED"
     rows = connection.execute(
         """
         UPDATE reservation_deposit

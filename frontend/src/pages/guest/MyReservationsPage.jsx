@@ -325,11 +325,18 @@ export default function MyReservationsPage() {
                       {d.special_requests && <><dt>Ghi chú</dt><dd>{d.special_requests}</dd></>}
                     </dl>
                   )}
-                  {d && key === 'CONFIRMED' && d.total_amount > 0 && (
+                  {d &&
+                    key === 'CONFIRMED' &&
+                    d.total_amount > 0 &&
+                    ['UNPAID', 'PARTIAL', 'PENDING'].includes(
+                      String(d.deposit_status || 'UNPAID').toUpperCase()
+                    ) && (
                     <div>
                       <p>
                         Tiền cọc: <strong>{depositOf(d.total_amount).toLocaleString('vi-VN')} VNĐ</strong>.
-                        Nếu đã chuyển, vui lòng chờ lễ tân xác nhận.
+                        {String(d.deposit_status || '').toUpperCase() === 'PENDING'
+                          ? ' Khoản cọc đang chờ lễ tân xác nhận.'
+                          : ' Nếu đã chuyển, vui lòng chờ lễ tân xác nhận.'}
                       </p>
                       <img src={qrUrl(d.total_amount, item.id)} alt="Mã QR chuyển khoản tiền cọc" width="220" />
                     </div>
