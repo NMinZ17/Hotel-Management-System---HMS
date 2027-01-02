@@ -148,9 +148,12 @@ export default function MyReservationsPage() {
     setSubmittingDeposit(true);
     setActionNotice({ type: '', text: '' });
     try {
+      const txRef =
+        depositTxRef.trim() ||
+        `DEP-${reservationId}-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`;
       const res = await reservationApi.payDeposit(reservationId, {
         method: depositMethod,
-        transaction_ref: depositTxRef.trim() || `DEP-${reservationId}-${Date.now()}`,
+        transaction_ref: txRef,
       });
       const updated = normalizeReservation(res.data);
       setReservations((prev) =>
@@ -261,7 +264,8 @@ export default function MyReservationsPage() {
                       onClick={() => (d ? setSelectedDetail(null) : handleViewDetail(item.id))}>
                       {d ? 'Thu gọn' : 'Xem chi tiết'}
                     </button>
-                    {String(item.status).toUpperCase() === 'CONFIRMED' && item.deposit_status === 'UNPAID' && (
+                    {String(item.status).toUpperCase() === 'CONFIRMED' &&
+                      ['UNPAID', 'PARTIAL'].includes(String(item.deposit_status || 'UNPAID').toUpperCase()) && (
                       <button
                         type="button"
                         className="g-btn g-btn-main"

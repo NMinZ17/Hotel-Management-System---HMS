@@ -18,6 +18,7 @@ _REVOKED_JTIS: dict[str, int] = {}
 
 _RATE_LOCK = threading.Lock()
 _LOGIN_HITS: dict[str, deque[float]] = defaultdict(deque)
+_OTP_HITS: dict[str, deque[float]] = defaultdict(deque)
 
 
 def _b64e(data: bytes) -> str:
@@ -160,6 +161,23 @@ def allow_login_attempt(client_key: str, limit_per_min: int, now: float | None =
         return True
 
 
+def allow_otp_attempt(client_key: str, limit_per_min: int, now: float | None = None) -> bool:
+    """Sliding-window rate limiter for OTP send/verify requests (0 disables)."""
+    if limit_per_min <= 0:
+        return True
+    ts = now if now is not None else time.time()
+    cutoff = ts - 60.0
+    with _RATE_LOCK:
+        bucket = _OTP_HITS[client_key]
+        while bucket and bucket[0] <= cutoff:
+            bucket.popleft()
+        if len(bucket) >= limit_per_min:
+            return False
+        bucket.append(ts)
+        return True
+
+
 def clear_rate_limits() -> None:
     with _RATE_LOCK:
         _LOGIN_HITS.clear()
+        _OTP_HITS.clear()

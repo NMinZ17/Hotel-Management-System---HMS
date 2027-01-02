@@ -109,7 +109,7 @@ const Layout = () => {
         <div className="nav-left">
           <Link to="/rooms" className="nav-brand">
             <img
-              src="/logo_hms.png"
+              src="/logo_hms.jpg"
               alt="HMS Hotel Logo"
               className="nav-logo-img"
             />

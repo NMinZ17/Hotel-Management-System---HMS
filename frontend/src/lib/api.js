@@ -111,6 +111,7 @@ apiClient.interceptors.response.use(
 export const authApi = {
   login: (credentials) => apiClient.post('/api/auth/login', credentials),
   register: (payload) => apiClient.post('/api/auth/register', payload),
+  getRegisterOtpConfig: () => apiClient.get('/api/auth/register/otp-config'),
   sendRegisterOtp: (email) => apiClient.post('/api/auth/register/send-otp', { email }),
   registerWithOtp: (payload) => apiClient.post('/api/auth/register/complete', payload),
   logout: () => apiClient.post('/api/auth/logout'),

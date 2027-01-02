@@ -215,7 +215,8 @@ export default function BookingPage() {
         ? {
             deposit_method: depositMethod,
             deposit_transaction_ref:
-              depositTxRef.trim() || `DEP-${Date.now()}`,
+              depositTxRef.trim() ||
+              `DEP-${globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`}`,
           }
         : {}),
     };
@@ -579,9 +580,12 @@ export default function BookingPage() {
               <span>{estimatedSubtotal.toLocaleString('vi-VN')} VNĐ</span>
             </div>
             <div className="g-line">
-              <span>Tiền cọc dự kiến (30%)</span>
+              <span>Tiền cọc tối thiểu (30%)</span>
               <strong>{estimatedDeposit.toLocaleString('vi-VN')} VNĐ</strong>
             </div>
+            {discountCode.trim() && (
+              <small className="g-muted">Số tiền cọc chính thức (30%) sẽ tự động trừ theo mã giảm giá khi tạo đơn.</small>
+            )}
             <small className="g-muted">Chưa cộng VAT và các chi phí dịch vụ phát sinh</small>
             <button type="submit" className="g-btn g-btn-main" disabled={submittingBooking}>
               {submittingBooking ? 'Đang gửi...' : `Xác nhận đặt ${bookingLines.length} phòng`}

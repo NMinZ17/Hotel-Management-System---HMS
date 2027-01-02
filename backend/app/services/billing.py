@@ -295,19 +295,32 @@ def issue_invoice(connection, folio_id: int, user: CurrentUser) -> dict:
     ).fetchone()
 
     if existing is not None:
+        if existing["status"] != "PAID":
+            deposit.sync_deposit_payments_to_invoice(
+                connection,
+                invoice_id=existing["invoice_id"],
+                reservation_id=header["reservation_id"],
+                recorded_by_employee_id=user.employee_id,
+                next_id_fn=next_id,
+            )
         same_totals = (
             quantize_money(Decimal(existing["subtotal"])) == totals["subtotal"]
             and quantize_money(Decimal(existing["discount_total"])) == totals["discount_total"]
             and quantize_money(Decimal(existing["tax_amount"])) == totals["tax_amount"]
         )
-        if same_totals or header["status"] == "CLOSED":
-            return build_invoice_out(connection, existing)
-
         paid_row = connection.execute(
             "SELECT COALESCE(SUM(amount), 0) AS paid FROM payment WHERE invoice_id = %s",
             (existing["invoice_id"],),
         ).fetchone()
         paid_total = quantize_money(Decimal(paid_row["paid"]))
+        expected_status = (
+            "PAID"
+            if paid_total >= totals["gross_total"]
+            else ("PARTIAL" if paid_total > 0 else "ISSUED")
+        )
+        if (same_totals and existing["status"] == expected_status) or header["status"] == "CLOSED":
+            return build_invoice_out(connection, existing)
+
         if totals["gross_total"] < paid_total:
             raise conflict(
                 "INVOICE_OVERPAID",

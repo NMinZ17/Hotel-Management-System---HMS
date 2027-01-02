@@ -103,7 +103,13 @@ class SendRegisterOtpOut(BaseModel):
     email: str
     expires_in_seconds: int
     delivery: str
+    message: str = "Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi."
     dev_otp: str | None = None
+
+
+class RegisterOtpConfigOut(BaseModel):
+    otp_required: bool
+    smtp_configured: bool
 
 
 class RegisterWithOtpRequest(RegisterRequest):

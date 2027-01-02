@@ -29,6 +29,7 @@ export default function LoginPage() {
   });
 
   const [submitting, setSubmitting] = useState(false);
+  const [otpRequired, setOtpRequired] = useState(import.meta.env.DEV);
   const [sendingOtp, setSendingOtp] = useState(false);
   const [otpCooldown, setOtpCooldown] = useState(0);
   const [otpNotice, setOtpNotice] = useState('');
@@ -36,10 +37,32 @@ export default function LoginPage() {
   const [successMsg, setSuccessMsg] = useState('');
 
   useEffect(() => {
+    authApi
+      .getRegisterOtpConfig()
+      .then((res) => {
+        if (typeof res.data?.otp_required === 'boolean') {
+          setOtpRequired(res.data.otp_required || import.meta.env.DEV);
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (otpCooldown <= 0) return undefined;
     const timer = setTimeout(() => setOtpCooldown((prev) => prev - 1), 1000);
     return () => clearTimeout(timer);
   }, [otpCooldown]);
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'email') {
+      setOtpNotice('');
+      setOtpCooldown(0);
+      setFormData((prev) => ({ ...prev, email: value, otp_code: '' }));
+      return;
+    }
+    setFormData((prev) => ({ ...prev, [name]: value }));
+  };
 
   const handleSendOtp = async () => {
     if (sendingOtp || otpCooldown > 0) return;
@@ -58,7 +81,7 @@ export default function LoginPage() {
       setOtpNotice(
         devOtp
           ? `Mã OTP (môi trường dev chưa cấu hình SMTP): ${devOtp}`
-          : `Đã gửi mã OTP 6 chữ số tới ${email}. Vui lòng kiểm tra hộp thư (hiệu lực 5 phút).`
+          : res.data?.message || `Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi tới ${email}.`
       );
     } catch (err) {
       setErrorMsg(err.message || 'Không thể gửi mã OTP.');
@@ -88,7 +111,7 @@ export default function LoginPage() {
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';
       }
-      if (!/^\d{6}$/.test(formData.otp_code.trim())) {
+      if (otpRequired && !/^\d{6}$/.test(formData.otp_code.trim())) {
         return 'Vui lòng nhập mã OTP gồm 6 chữ số đã gửi qua email.';
       }
     }
@@ -121,7 +144,7 @@ export default function LoginPage() {
         setCurrentUser(userInfo);
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
         setTimeout(() => navigate('/rooms'), 700);
-      } else {
+      } else if (otpRequired) {
         await authApi.registerWithOtp({
           full_name: formData.full_name.trim(),
           email: formData.email.trim(),
@@ -132,7 +155,18 @@ export default function LoginPage() {
         setSuccessMsg('Xác minh OTP và đăng ký tài khoản thành công. Vui lòng đăng nhập.');
         setMode('login');
         setOtpNotice('');
+        setOtpCooldown(0);
         setFormData((prev) => ({ ...prev, password: '', confirm_password: '', otp_code: '' }));
+      } else {
+        await authApi.register({
+          full_name: formData.full_name.trim(),
+          email: formData.email.trim(),
+          phone: formData.phone.trim(),
+          password: formData.password,
+        });
+        setSuccessMsg('Đăng ký tài khoản thành công. Vui lòng đăng nhập.');
+        setMode('login');
+        setFormData((prev) => ({ ...prev, password: '', confirm_password: '' }));
       }
     } catch (err) {
       setErrorMsg(err.message || 'Không thể xác thực tài khoản.');
@@ -275,7 +309,7 @@ export default function LoginPage() {
                 placeholder="khachhang@example.com"
                 style={{ ...inputStyle, flex: 1 }}
               />
-              {mode === 'register' && (
+              {mode === 'register' && otpRequired && (
                 <button
                   type="button"
                   onClick={handleSendOtp}
@@ -296,12 +330,12 @@ export default function LoginPage() {
                 </button>
               )}
             </div>
-            {mode === 'register' && otpNotice && (
+            {mode === 'register' && otpRequired && otpNotice && (
               <p style={{ margin: '6px 0 0', fontSize: 12.5, color: '#16a34a' }}>{otpNotice}</p>
             )}
           </div>
 
-          {mode === 'register' && (
+          {mode === 'register' && otpRequired && (
             <div style={{ marginBottom: 14 }}>
               <label htmlFor="otp_code" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
                 Mã OTP xác minh email <span style={{ color: '#ef4444' }}>*</span>

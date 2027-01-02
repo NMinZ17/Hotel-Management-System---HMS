@@ -32,6 +32,8 @@ class Settings:
     smtp_password: str = ""
     smtp_from: str = ""
     smtp_use_tls: bool = True
+    require_email_otp: bool | None = None
+    rate_limit_otp_per_min: int = 5
 
     @property
     def is_production(self) -> bool:
@@ -40,6 +42,12 @@ class Settings:
     @property
     def smtp_configured(self) -> bool:
         return bool(self.smtp_host.strip())
+
+    @property
+    def is_email_otp_required(self) -> bool:
+        if self.require_email_otp is not None:
+            return self.require_email_otp
+        return self.smtp_configured
 
     @classmethod
     def from_environment(cls) -> "Settings":
@@ -64,6 +72,14 @@ class Settings:
             smtp_password=os.getenv("SMTP_PASSWORD", "").strip(),
             smtp_from=os.getenv("SMTP_FROM", "").strip() or smtp_user or "no-reply@hms.local",
             smtp_use_tls=_parse_bool(os.getenv("SMTP_USE_TLS"), True),
+            require_email_otp=(
+                _parse_bool(os.getenv("HMS_REQUIRE_EMAIL_OTP"), False)
+                if os.getenv("HMS_REQUIRE_EMAIL_OTP") is not None
+                else None
+            ),
+            rate_limit_otp_per_min=max(
+                0, int(os.getenv("HMS_RATE_LIMIT_OTP_PER_MIN", "5"))
+            ),
             cors_origins=(
                 tuple(origin.strip() for origin in origins.split(",") if origin.strip())
                 if origins is not None

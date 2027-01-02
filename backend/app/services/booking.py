@@ -350,6 +350,7 @@ def create_reservation(connection, user: CurrentUser, body) -> dict:
     )
     total_price = max(Decimal("0.00"), subtotal - discount_amount)
     if body.pay_deposit_now and total_price > 0:
+        is_reception_or_admin = "ADMIN" in user.roles or "RECEPTION" in user.roles
         deposit.record_deposit(
             connection,
             reservation_id=reservation_id,
@@ -360,6 +361,7 @@ def create_reservation(connection, user: CurrentUser, body) -> dict:
             note="Dat coc khi tao don dat phong",
             actor_user_id=user.user_id,
             audit_fn=audit,
+            confirm_immediately=is_reception_or_admin,
         )
     return fetch_reservations(connection, [reservation_id])[0]
 
@@ -566,9 +568,16 @@ def cancel_reservation(
 
 
 def pay_reservation_deposit(connection, reservation_id: int, user: CurrentUser, body) -> dict:
-    """Record a reservation deposit for a CONFIRMED reservation owned by guest or staff."""
+    """Record a reservation deposit; only owner guest or RECEPTION/ADMIN may call."""
     connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
-    head = _owned_head(connection, reservation_id, user, lock=True)
+    head = connection.execute(
+        "SELECT reservation_id, booked_by_guest_id, status FROM reservation "
+        "WHERE reservation_id = %s FOR UPDATE",
+        (reservation_id,),
+    ).fetchone()
+    is_reception_or_admin = "ADMIN" in user.roles or "RECEPTION" in user.roles
+    if head is None or (not is_reception_or_admin and head["booked_by_guest_id"] != user.guest_id):
+        raise not_found("RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt phòng.")
     if head["status"] != "CONFIRMED":
         raise conflict(
             "RESERVATION_NOT_DEPOSITABLE",
@@ -585,5 +594,23 @@ def pay_reservation_deposit(connection, reservation_id: int, user: CurrentUser, 
         note=body.note,
         actor_user_id=user.user_id,
         audit_fn=audit,
+        confirm_immediately=is_reception_or_admin,
     )
+    return fetch_reservations(connection, [reservation_id])[0]
+
+
+def confirm_reservation_deposit(
+    connection, reservation_id: int, deposit_id: int, user: CurrentUser
+) -> dict:
+    """Confirm a guest-submitted PENDING deposit as PAID (reception/admin only)."""
+    connection.execute("SELECT pg_advisory_xact_lock(%s)", (ID_LOCK,))
+    head = connection.execute(
+        "SELECT reservation_id, status FROM reservation WHERE reservation_id = %s FOR UPDATE",
+        (reservation_id,),
+    ).fetchone()
+    if head is None:
+        raise not_found("RESERVATION_NOT_FOUND", "Không tìm thấy đơn đặt phòng.")
+    if head["status"] == "CANCELLED":
+        raise conflict("RESERVATION_CANCELLED", "Đơn đã hủy, không thể xác nhận tiền cọc.")
+    deposit.confirm_deposit(connection, reservation_id, deposit_id, user.user_id, audit)
     return fetch_reservations(connection, [reservation_id])[0]

@@ -1,5 +1,5 @@
 -- ============================================================================
--- MIGRATION: database/migrations/V003__deposit_and_email_otp.sql
+-- MIGRATION: database/migrations/V004__deposit_and_email_otp.sql
 -- Bổ sung 2 bảng cho:
 --   1. Hệ thống gửi và xác minh mã OTP qua email khi đăng ký (email_otp)
 --   2. Hệ thống thanh toán tiền cọc khi đặt phòng (reservation_deposit)
@@ -36,9 +36,9 @@ CREATE TABLE IF NOT EXISTS reservation_deposit (
     reservation_id BIGINT NOT NULL,
     amount NUMERIC(14,2) NOT NULL,
     method VARCHAR(15) NOT NULL,
-    status VARCHAR(15) NOT NULL DEFAULT 'PAID',
+    status VARCHAR(15) NOT NULL DEFAULT 'PENDING',
     transaction_ref VARCHAR(80) NULL,
-    paid_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    paid_at TIMESTAMPTZ NULL,
     settled_at TIMESTAMPTZ NULL,
     note VARCHAR(200) NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS reservation_deposit (
         method IN ('CASH', 'CARD', 'TRANSFER', 'EWALLET')
     ),
     CONSTRAINT ck_reservation_deposit_status CHECK (
-        status IN ('PAID', 'APPLIED', 'REFUNDED', 'FORFEITED')
+        status IN ('PENDING', 'PAID', 'APPLIED', 'REFUNDED', 'FORFEITED')
     )
 );
 
