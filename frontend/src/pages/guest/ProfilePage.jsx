@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { authApi } from '../../lib/api';
+import { isValidVietnamPhone, VN_PHONE_ERROR_MESSAGE } from '../../lib/validation';
 import MyReservationsPage from './MyReservationsPage';
 import { useAuth } from '../../context/AuthContext';
 import { useSearchParams } from 'react-router-dom';
@@ -58,8 +59,8 @@ export default function ProfilePage() {
       setMessage({ type: 'error', text: 'Vui lòng nhập họ và tên.' });
       return;
     }
-    if (phone && (phone.length < 8 || !/^\+?[0-9][0-9 .()-]*[0-9]$/.test(phone))) {
-      setMessage({ type: 'error', text: 'Số điện thoại không hợp lệ.' });
+    if (phone && !isValidVietnamPhone(phone)) {
+      setMessage({ type: 'error', text: VN_PHONE_ERROR_MESSAGE });
       return;
     }
 

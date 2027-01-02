@@ -118,7 +118,7 @@ CREATE TABLE guest (
         REFERENCES app_user(user_id) ON DELETE SET NULL,
     CONSTRAINT uq_guest_user_id UNIQUE (user_id),
     CONSTRAINT ck_guest_phone_vietnam CHECK (
-        phone ~ '^(0|\+84)([ .()-]*[0-9]){9}$'
+        phone ~ '^(0|\+84)[ .()-]*[35789]([ .()-]*[0-9]){8}$'
         AND length(phone) BETWEEN 10 AND 20
     )
 );

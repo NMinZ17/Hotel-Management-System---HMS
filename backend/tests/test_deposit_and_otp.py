@@ -18,6 +18,7 @@ from psycopg.conninfo import make_conninfo
 from app.config import Settings
 from app.main import create_app
 from app.schemas import RegisterWithOtpRequest, ReservationRequest
+from app.security import clear_rate_limits, hash_password
 from app.services import deposit as deposit_service
 from app.services.email_otp import _hash_otp, _verify_otp_hash
 
@@ -119,6 +120,7 @@ class PureDepositAndOtpTests(unittest.TestCase):
 )
 class DepositAndOtpIntegrationTests(unittest.TestCase):
     def setUp(self):
+        clear_rate_limits()
         self.schema = f"hms_test_{uuid4().hex[:10]}"
         with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
             conn.execute(sql.SQL("CREATE SCHEMA {}").format(sql.Identifier(self.schema)))
@@ -128,6 +130,7 @@ class DepositAndOtpIntegrationTests(unittest.TestCase):
                 "V002__hardening_constraints.sql",
                 "V003__reservation_overview_view.sql",
                 "V004__deposit_and_email_otp.sql",
+                "V005__sync_vn_phone_and_reset_otp.sql",
             ):
                 conn.execute(_strip_tx((MIGRATIONS_DIR / fname).read_text(encoding="utf-8-sig")))
             conn.execute(
@@ -153,6 +156,7 @@ class DepositAndOtpIntegrationTests(unittest.TestCase):
         self.client = TestClient(self.app)
 
     def tearDown(self):
+        clear_rate_limits()
         with psycopg.connect(TEST_DATABASE_URL, autocommit=True) as conn:
             conn.execute(sql.SQL("DROP SCHEMA IF EXISTS {} CASCADE").format(sql.Identifier(self.schema)))
 
@@ -241,3 +245,138 @@ class DepositAndOtpIntegrationTests(unittest.TestCase):
             headers=headers,
         )
         self.assertEqual(r_self_confirm.status_code, 403)
+
+    def test_forgot_password_otp_lifecycle_and_anti_enumeration(self):
+        # Seed a real guest user with a real scrypt password hash in PostgreSQL
+        with psycopg.connect(self.db_url) as conn:
+            conn.execute(
+                "INSERT INTO app_user (user_id, email, password_hash, is_active) VALUES (50, 'resetuser@example.com', %s, TRUE)",
+                (hash_password("OldPass123!"),),
+            )
+            conn.execute("INSERT INTO user_role (user_id, role_id) VALUES (50, 3)")
+            conn.execute(
+                "INSERT INTO guest (guest_id, user_id, full_name, phone, email) VALUES (50, 50, 'Reset User', '0912345678', 'resetuser@example.com')"
+            )
+
+        # 1. Existing email returns uniform delivery="ACCEPTED" (never leaks "SMTP"/"DEV_LOG")
+        r_exist = self.client.post(
+            "/api/auth/forgot-password/send-otp", json={"email": "resetuser@example.com"}
+        )
+        self.assertEqual(r_exist.status_code, 200, r_exist.text)
+        self.assertEqual(r_exist.json()["delivery"], "ACCEPTED")
+        otp_code = r_exist.json()["dev_otp"]
+        self.assertRegex(otp_code, r"^\d{6}$")
+
+        # 2. Non-existent email returns identical delivery="ACCEPTED" and dev_otp=None
+        r_missing = self.client.post(
+            "/api/auth/forgot-password/send-otp", json={"email": "nobody@example.com"}
+        )
+        self.assertEqual(r_missing.status_code, 200, r_missing.text)
+        self.assertEqual(r_missing.json()["delivery"], "ACCEPTED")
+        self.assertIsNone(r_missing.json()["dev_otp"])
+
+        # 3. Immediate resend triggers uniform 429 OTP_COOLDOWN for BOTH existing and non-existent emails
+        r_cool_exist = self.client.post(
+            "/api/auth/forgot-password/send-otp", json={"email": "resetuser@example.com"}
+        )
+        r_cool_missing = self.client.post(
+            "/api/auth/forgot-password/send-otp", json={"email": "nobody@example.com"}
+        )
+        self.assertEqual(r_cool_exist.status_code, 429)
+        self.assertEqual(r_cool_missing.status_code, 429)
+        self.assertEqual(r_cool_exist.json()["detail"]["code"], "OTP_COOLDOWN")
+        self.assertEqual(r_cool_missing.json()["detail"]["code"], "OTP_COOLDOWN")
+
+        # 4. Wrong OTP rejected
+        r_bad = self.client.post(
+            "/api/auth/forgot-password/complete",
+            json={
+                "email": "resetuser@example.com",
+                "otp_code": "000000" if otp_code != "000000" else "999999",
+                "new_password": "NewPassword123!",
+            },
+        )
+        self.assertEqual(r_bad.status_code, 422)
+        self.assertEqual(r_bad.json()["detail"]["code"], "OTP_INVALID")
+
+        # 5. Valid OTP resets password; old password fails and new password succeeds
+        r_reset = self.client.post(
+            "/api/auth/forgot-password/complete",
+            json={
+                "email": "resetuser@example.com",
+                "otp_code": otp_code,
+                "new_password": "NewPassword123!",
+            },
+        )
+        self.assertEqual(r_reset.status_code, 200, r_reset.text)
+        self.assertTrue(r_reset.json()["reset"])
+
+        r_old_login = self.client.post(
+            "/api/auth/login", json={"email": "resetuser@example.com", "password": "OldPass123!"}
+        )
+        self.assertEqual(r_old_login.status_code, 401)
+
+        r_new_login = self.client.post(
+            "/api/auth/login", json={"email": "resetuser@example.com", "password": "NewPassword123!"}
+        )
+        self.assertEqual(r_new_login.status_code, 200, r_new_login.text)
+
+        # 6. Replay of verified OTP is rejected
+        r_replay = self.client.post(
+            "/api/auth/forgot-password/complete",
+            json={
+                "email": "resetuser@example.com",
+                "otp_code": otp_code,
+                "new_password": "AnotherPass123!",
+            },
+        )
+        self.assertEqual(r_replay.status_code, 422)
+
+    def test_production_without_smtp_returns_uniform_503_for_existing_and_missing_emails(self):
+        with psycopg.connect(self.db_url) as conn:
+            conn.execute(
+                "INSERT INTO app_user (user_id, email, password_hash, is_active) VALUES (51, 'produser@example.com', %s, TRUE)",
+                (hash_password("ProdPass123!"),),
+            )
+        prod_app = create_app(
+            Settings(
+                database_url=self.db_url,
+                auth_secret=SECRET,
+                app_env="production",
+                require_email_otp=True,
+                smtp_host="",
+                rate_limit_otp_per_min=20,
+            )
+        )
+        prod_client = TestClient(prod_app)
+        for endpoint in ("/api/auth/register/send-otp", "/api/auth/forgot-password/send-otp"):
+            r_existing = prod_client.post(endpoint, json={"email": "produser@example.com"})
+            r_missing = prod_client.post(endpoint, json={"email": "doesnotexist@example.com"})
+            self.assertEqual(r_existing.status_code, 503, f"{endpoint} existing: {r_existing.text}")
+            self.assertEqual(r_missing.status_code, 503, f"{endpoint} missing: {r_missing.text}")
+            self.assertEqual(r_existing.json()["detail"]["code"], "SMTP_NOT_CONFIGURED")
+            self.assertEqual(r_missing.json()["detail"]["code"], "SMTP_NOT_CONFIGURED")
+
+    def test_v005_migration_upgrades_legacy_v004_and_enforces_vietnam_phone(self):
+        # Simulate a legacy DB that ran old V004 (REGISTER only) and old V001 phone regex
+        with psycopg.connect(self.db_url, autocommit=True) as conn:
+            conn.execute(
+                "ALTER TABLE email_otp DROP CONSTRAINT ck_email_otp_purpose, "
+                "ADD CONSTRAINT ck_email_otp_purpose CHECK (purpose IN ('REGISTER'))"
+            )
+            conn.execute(
+                "ALTER TABLE guest DROP CONSTRAINT ck_guest_phone_vietnam, "
+                "ADD CONSTRAINT ck_guest_phone_vietnam CHECK (phone ~ '^(0|\\+84)([ .()-]*[0-9]){9}$' AND length(phone) BETWEEN 10 AND 20)"
+            )
+            # Re-apply V005 idempotently
+            conn.execute(_strip_tx((MIGRATIONS_DIR / "V005__sync_vn_phone_and_reset_otp.sql").read_text(encoding="utf-8-sig")))
+            # Now RESET_PASSWORD is accepted
+            conn.execute(
+                "INSERT INTO email_otp (email, purpose, otp_hash, expires_at) "
+                "VALUES ('upgrade@example.com', 'RESET_PASSWORD', 'salt:digest', now() + interval '5 minutes')"
+            )
+            # Non-VN mobile head is rejected by PostgreSQL CHECK constraint
+            with self.assertRaises(psycopg.errors.CheckViolation):
+                conn.execute(
+                    "INSERT INTO guest (guest_id, full_name, phone) VALUES (777, 'Invalid Head', '0123456789')"
+                )

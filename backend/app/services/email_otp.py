@@ -295,7 +295,7 @@ def prepare_reset_password_otp(connection, email: str, settings: Settings) -> tu
         {
             "email": normalized,
             "expires_in_seconds": OTP_TTL_SECONDS,
-            "delivery": "SMTP" if settings.smtp_configured else "DEV_LOG",
+            "delivery": "ACCEPTED",
             "message": "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.",
             "dev_otp": None,
         },

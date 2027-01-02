@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { guestApi } from '../../../lib/api.js';
+import { isValidVietnamPhone, VN_PHONE_ERROR_MESSAGE } from '../../../lib/validation.js';
 import StaffPageHead from '../common/StaffPageHead';
 
 export default function StaffGuestsPage() {
@@ -74,6 +75,10 @@ export default function StaffGuestsPage() {
         phone: form.phone.trim(),
         email: form.email.trim() || null,
       };
+      if (!isValidVietnamPhone(payload.phone)) {
+        setError(VN_PHONE_ERROR_MESSAGE);
+        return;
+      }
       if (editingGuest) {
         await guestApi.update(editingGuest.guest_id, payload);
         setNotice(`Đã cập nhật hồ sơ khách #${editingGuest.guest_id}.`);

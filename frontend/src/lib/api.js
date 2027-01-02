@@ -118,8 +118,8 @@ export const authApi = {
   logout: () => apiClient.post('/api/auth/logout'),
   getMe: () => apiClient.get('/api/auth/me'),
   updateMe: (payload) => apiClient.patch('/api/auth/me', payload),
-  verifyOtp: (payload) => apiClient.post('/api/auth/verify-otp', payload),
-  resendOtp: (payload) => apiClient.post('/api/auth/resend-otp', payload),
+  sendForgotPasswordOtp: (email) => apiClient.post('/api/auth/forgot-password/send-otp', { email }),
+  resetPasswordComplete: (payload) => apiClient.post('/api/auth/forgot-password/complete', payload),
 };
 
 // 2. API Phòng, Loại phòng, Tiện nghi & Tìm phòng trống

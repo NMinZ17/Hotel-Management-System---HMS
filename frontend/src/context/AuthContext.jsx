@@ -1,4 +1,4 @@
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 
 const AuthContext = createContext(null);
 
@@ -15,6 +15,15 @@ export function AuthProvider({ children }) {
   });
 
   const [token, setToken] = useState(() => localStorage.getItem('token') || null);
+
+  useEffect(() => {
+    const handleExpired = () => {
+      setUser(null);
+      setToken(null);
+    };
+    window.addEventListener('hms:auth-expired', handleExpired);
+    return () => window.removeEventListener('hms:auth-expired', handleExpired);
+  }, []);
 
   const loginSuccess = (userData, accessToken) => {
     setUser(userData);

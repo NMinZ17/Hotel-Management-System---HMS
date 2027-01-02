@@ -3,6 +3,7 @@ import CrudPage from '../common/CrudPage.jsx';
 import { StatusTag } from '../common/ui.jsx';
 import { count } from '../common/utils.js';
 import { guestApi } from '../../../lib/api.js';
+import { isValidVietnamPhone, VN_PHONE_ERROR_MESSAGE } from '../../../lib/validation.js';
 
 const GUEST_STATUS = {
   in: { label: 'Đang lưu trú', tone: 'success' },
@@ -56,6 +57,9 @@ export default function GuestsPage() {
     };
     if (!payload.full_name || !payload.phone) {
       throw new Error('Họ tên và số điện thoại là bắt buộc.');
+    }
+    if (!isValidVietnamPhone(payload.phone)) {
+      throw new Error(VN_PHONE_ERROR_MESSAGE);
     }
     if (modal.mode === 'edit') {
       await guestApi.update(modal.row.id, payload);

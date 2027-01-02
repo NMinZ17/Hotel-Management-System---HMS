@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../lib/api';
+import { isValidVietnamPhone, VN_PHONE_ERROR_MESSAGE } from '../lib/validation';
 import { useAuth } from '../context/AuthContext';
 
 export default function LoginPage() {
@@ -75,13 +76,19 @@ export default function LoginPage() {
     }
     setSendingOtp(true);
     try {
-      const res = await authApi.sendRegisterOtp(email);
+      const res =
+        mode === 'forgot'
+          ? await authApi.sendForgotPasswordOtp(email)
+          : await authApi.sendRegisterOtp(email);
       const devOtp = res.data?.dev_otp;
       setOtpCooldown(60);
       setOtpNotice(
         devOtp
           ? `Mã OTP (môi trường dev chưa cấu hình SMTP): ${devOtp}`
-          : res.data?.message || `Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi tới ${email}.`
+          : res.data?.message ||
+              (mode === 'forgot'
+                ? `Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi tới ${email}.`
+                : `Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi tới ${email}.`)
       );
     } catch (err) {
       setErrorMsg(err.message || 'Không thể gửi mã OTP.');
@@ -92,11 +99,11 @@ export default function LoginPage() {
 
   const validateForm = () => {
     if (!formData.email.trim()) return 'Vui lòng nhập email.';
-    if (!formData.password) return 'Vui lòng nhập mật khẩu.';
+    if (!formData.password) return mode === 'forgot' ? 'Vui lòng nhập mật khẩu mới.' : 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (!/^0[35789]\d{8}$/.test(formData.phone.trim())) {
-        return 'Số điện thoại phải gồm 10 chữ số và đúng đầu số Việt Nam.';
+      if (!isValidVietnamPhone(formData.phone)) {
+        return VN_PHONE_ERROR_MESSAGE;
       }
       if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
         return 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
@@ -106,6 +113,16 @@ export default function LoginPage() {
       }
       if (otpRequired && !/^\d{6}$/.test(formData.otp_code.trim())) {
         return 'Vui lòng nhập mã OTP gồm 6 chữ số đã gửi qua email.';
+      }
+    } else if (mode === 'forgot') {
+      if (!/^\d{6}$/.test(formData.otp_code.trim())) {
+        return 'Vui lòng nhập mã OTP gồm 6 chữ số đã gửi qua email.';
+      }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
+        return 'Mật khẩu mới cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
+      }
+      if (formData.password !== formData.confirm_password) {
+        return 'Mật khẩu xác nhận không khớp.';
       }
     }
     return '';
@@ -137,6 +154,17 @@ export default function LoginPage() {
         setCurrentUser(userInfo);
         setSuccessMsg('Đăng nhập thành công. Đang chuyển hướng...');
         setTimeout(() => navigate('/rooms'), 700);
+      } else if (mode === 'forgot') {
+        await authApi.resetPasswordComplete({
+          email: formData.email.trim(),
+          otp_code: formData.otp_code.trim(),
+          new_password: formData.password,
+        });
+        setSuccessMsg('Đặt lại mật khẩu thành công. Vui lòng đăng nhập với mật khẩu mới.');
+        setMode('login');
+        setOtpNotice('');
+        setOtpCooldown(0);
+        setFormData((prev) => ({ ...prev, password: '', confirm_password: '', otp_code: '' }));
       } else if (otpRequired) {
         await authApi.registerWithOtp({
           full_name: formData.full_name.trim(),
@@ -227,7 +255,7 @@ export default function LoginPage() {
               HMS
             </div>
             <h1 style={{ fontFamily: 'var(--font-serif)', fontSize: 26, margin: 0, color: 'var(--hotel-text-heading)' }}>
-              {mode === 'login' ? 'Đăng nhập' : 'Đăng ký tài khoản'}
+              {mode === 'login' ? 'Đăng nhập' : mode === 'forgot' ? 'Quên mật khẩu' : 'Đăng ký tài khoản'}
             </h1>
           </Link>
         </div>
@@ -280,9 +308,9 @@ export default function LoginPage() {
 
               <div style={{ marginBottom: 14 }}>
                 <label htmlFor="phone" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                  Số điện thoại
+                  Số điện thoại <span style={{ color: '#ef4444' }}>*</span>
                 </label>
-                <input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} disabled={submitting} placeholder="0912345678" style={inputStyle} />
+                <input id="phone" name="phone" type="tel" value={formData.phone} onChange={handleChange} disabled={submitting} placeholder="0912 345 678 hoặc +84 912 345 678" style={inputStyle} />
               </div>
             </>
           )}
@@ -302,7 +330,7 @@ export default function LoginPage() {
                 placeholder="khachhang@example.com"
                 style={{ ...inputStyle, flex: 1 }}
               />
-              {mode === 'register' && otpRequired && (
+              {((mode === 'register' && otpRequired) || mode === 'forgot') && (
                 <button
                   type="button"
                   onClick={handleSendOtp}
@@ -323,15 +351,15 @@ export default function LoginPage() {
                 </button>
               )}
             </div>
-            {mode === 'register' && otpRequired && otpNotice && (
+            {((mode === 'register' && otpRequired) || mode === 'forgot') && otpNotice && (
               <p style={{ margin: '6px 0 0', fontSize: 12.5, color: '#16a34a' }}>{otpNotice}</p>
             )}
           </div>
 
-          {mode === 'register' && otpRequired && (
+          {((mode === 'register' && otpRequired) || mode === 'forgot') && (
             <div style={{ marginBottom: 14 }}>
               <label htmlFor="otp_code" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                Mã OTP xác minh email <span style={{ color: '#ef4444' }}>*</span>
+                {mode === 'forgot' ? 'Mã OTP đặt lại mật khẩu' : 'Mã OTP xác minh email'} <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input
                 id="otp_code"
@@ -350,7 +378,7 @@ export default function LoginPage() {
 
           <div style={{ marginBottom: 14 }}>
             <label htmlFor="password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-              Mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+              {mode === 'forgot' ? 'Mật khẩu mới' : 'Mật khẩu'} <span style={{ color: '#ef4444' }}>*</span>
             </label>
             <div style={{ position: 'relative' }}>
               <input
@@ -383,10 +411,10 @@ export default function LoginPage() {
             </div>
           </div>
 
-          {mode === 'register' && (
+          {(mode === 'register' || mode === 'forgot') && (
             <div style={{ marginBottom: 18 }}>
               <label htmlFor="confirm_password" style={{ display: 'block', marginBottom: 6, fontSize: 13, fontWeight: 600 }}>
-                Xác nhận mật khẩu <span style={{ color: '#ef4444' }}>*</span>
+                {mode === 'forgot' ? 'Xác nhận mật khẩu mới' : 'Xác nhận mật khẩu'} <span style={{ color: '#ef4444' }}>*</span>
               </label>
               <input
                 id="confirm_password"
@@ -418,18 +446,41 @@ export default function LoginPage() {
               marginTop: 6,
             }}
           >
-            {submitting ? 'Đang xử lý...' : mode === 'login' ? 'Đăng nhập' : 'Đăng ký ngay'}
+            {submitting
+              ? 'Đang xử lý...'
+              : mode === 'login'
+                ? 'Đăng nhập'
+                : mode === 'forgot'
+                  ? 'Đặt lại mật khẩu'
+                  : 'Đăng ký ngay'}
           </button>
         </form>
 
         <div style={{ marginTop: 20, textAlign: 'center', fontSize: 13.5, color: 'var(--hotel-muted)' }}>
           {mode === 'login' ? (
             <>
+              <div style={{ marginBottom: 10 }}>
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => {
+                    setMode('forgot');
+                    setErrorMsg('');
+                    setSuccessMsg('');
+                    setOtpNotice('');
+                    setOtpCooldown(0);
+                    setFormData((prev) => ({ ...prev, password: '', confirm_password: '', otp_code: '' }));
+                  }}
+                  style={{ background: 'none', border: 'none', color: 'var(--hotel-gold)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline', fontSize: 13 }}
+                >
+                  Quên mật khẩu?
+                </button>
+              </div>
               Chưa có tài khoản?{' '}
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => { setMode('register'); setErrorMsg(''); setSuccessMsg(''); }}
+                onClick={() => { setMode('register'); setErrorMsg(''); setSuccessMsg(''); setOtpNotice(''); }}
                 style={{ background: 'none', border: 'none', color: 'var(--hotel-gold)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Đăng ký ngay
@@ -441,7 +492,7 @@ export default function LoginPage() {
               <button
                 type="button"
                 disabled={submitting}
-                onClick={() => { setMode('login'); setErrorMsg(''); setSuccessMsg(''); }}
+                onClick={() => { setMode('login'); setErrorMsg(''); setSuccessMsg(''); setOtpNotice(''); }}
                 style={{ background: 'none', border: 'none', color: 'var(--hotel-gold)', fontWeight: 600, cursor: 'pointer', textDecoration: 'underline' }}
               >
                 Quay lại đăng nhập

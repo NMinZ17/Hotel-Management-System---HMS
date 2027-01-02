@@ -19,6 +19,7 @@ _REVOKED_JTIS: dict[str, int] = {}
 _RATE_LOCK = threading.Lock()
 _LOGIN_HITS: dict[str, deque[float]] = defaultdict(deque)
 _OTP_HITS: dict[str, deque[float]] = defaultdict(deque)
+_OTP_COOLDOWN: dict[str, float] = {}
 _CHAT_HITS: dict[str, deque[float]] = defaultdict(deque)
 
 
@@ -194,8 +195,33 @@ def allow_chat_attempt(client_key: str, limit_per_min: int, now: float | None = 
         return True
 
 
+def check_otp_cooldown(key: str, cooldown_seconds: int, now: float | None = None) -> int:
+    """Enforce uniform per-email OTP resend cooldown regardless of account existence.
+
+    Returns 0 when allowed (recording the current timestamp), or wait_seconds >= 1.
+    """
+    if cooldown_seconds <= 0:
+        return 0
+    ts = now if now is not None else time.time()
+    with _RATE_LOCK:
+        expired = [k for k, last in _OTP_COOLDOWN.items() if ts - last >= cooldown_seconds]
+        for k in expired:
+            del _OTP_COOLDOWN[k]
+        last = _OTP_COOLDOWN.get(key)
+        if last is not None and (ts - last) < cooldown_seconds:
+            return max(1, int(cooldown_seconds - (ts - last)))
+        _OTP_COOLDOWN[key] = ts
+        return 0
+
+
+def clear_otp_cooldown(key: str) -> None:
+    with _RATE_LOCK:
+        _OTP_COOLDOWN.pop(key, None)
+
+
 def clear_rate_limits() -> None:
     with _RATE_LOCK:
         _LOGIN_HITS.clear()
         _OTP_HITS.clear()
+        _OTP_COOLDOWN.clear()
         _CHAT_HITS.clear()

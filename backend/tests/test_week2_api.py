@@ -121,7 +121,24 @@ class ApiWithoutDatabaseTests(unittest.TestCase):
 
     def test_register_requires_phone_with_422_not_503(self):
         base = {"email": "a@b.co", "password": "longenough", "full_name": "A"}
-        for phone in (None, "", "   ", "abc", "1234", "0900-abc-123", "1" * 31):
+        for phone in (
+            None,
+            "",
+            "   ",
+            "abc",
+            "1234",
+            "0900-abc-123",
+            "1" * 31,
+            "0123456789",
+            "0241234567",
+            "0412345678",
+            "0612345678",
+            "0012345678",
+            "091234567",
+            "09123456789",
+            "+840912345678",
+            "+1 202 555 0199",
+        ):
             body = dict(base) if phone is None else {**base, "phone": phone}
             with self.subTest(phone=phone), self.client() as client:
                 response = client.post("/api/auth/register", json=body)
@@ -240,6 +257,34 @@ class PostgreSqlBookingTests(unittest.TestCase):
         ok = self.client.post("/api/auth/register", json={**body, "phone": " +84 900 000 001 "})
         self.assertEqual(ok.status_code, 201, ok.text)
         self.assertEqual(self.scalar("SELECT phone FROM guest"), "+84 900 000 001")
+
+    def test_register_vietnam_mobile_prefixes_enforced_in_api_and_db(self):
+        valid_phones = (
+            "0381234567",
+            "056 123 4567",
+            "070.123.4567",
+            "088-123-4567",
+            "+84 912 345 678",
+        )
+        for idx, phone in enumerate(valid_phones, start=1):
+            res = self.client.post(
+                "/api/auth/register",
+                json={
+                    "email": f"vnphone{idx}@example.com",
+                    "password": "password123",
+                    "full_name": f"Khach VN {idx}",
+                    "phone": phone,
+                },
+            )
+            self.assertEqual(res.status_code, 201, f"{phone}: {res.text}")
+        # Verify PostgreSQL CHECK constraint also blocks non-VN mobile prefixes directly
+        for bad_phone in ("0123456789", "0241234567", "0012345678", "+1 202 555 0199"):
+            with self.subTest(bad_phone=bad_phone), self.assertRaises(psycopg.errors.CheckViolation):
+                with psycopg.connect(self.url) as conn:
+                    conn.execute(
+                        "INSERT INTO guest (guest_id, full_name, phone) VALUES (999, 'Bad Phone', %s)",
+                        (bad_phone,),
+                    )
 
     def test_duplicate_email_and_bad_credentials(self):
         self.register_and_login()

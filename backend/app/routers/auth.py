@@ -4,13 +4,15 @@ from fastapi import APIRouter, Depends, Request
 
 from app.db import get_db, get_tx
 from app.deps import CurrentUser, client_ip, current_user, load_user
-from app.errors import ApiError, conflict, forbidden, unauthorized
+from app.errors import ApiError, conflict, unauthorized
 from app.schemas import (
+    ForgotPasswordSendOtpRequest,
     LoginRequest,
     ProfileUpdateRequest,
     RegisterOtpConfigOut,
     RegisterRequest,
     RegisterWithOtpRequest,
+    ResetPasswordCompleteRequest,
     SendRegisterOtpOut,
     SendRegisterOtpRequest,
     TokenOut,
@@ -19,6 +21,8 @@ from app.schemas import (
 from app.security import (
     allow_login_attempt,
     allow_otp_attempt,
+    check_otp_cooldown,
+    clear_otp_cooldown,
     create_token,
     hash_password,
     is_secret_usable,
@@ -26,9 +30,8 @@ from app.security import (
     verify_password,
 )
 from app.services.booking import ID_LOCK, next_id
-from app.services.email_otp import prepare_register_otp, send_email_message, verify_register_otp
-from app.schemas import ForgotPasswordSendOtpRequest, ResetPasswordCompleteRequest
 from app.services.email_otp import (
+    OTP_RESEND_COOLDOWN_SEC,
     prepare_register_otp,
     prepare_reset_password_otp,
     send_email_message,
@@ -119,6 +122,13 @@ def send_register_otp(body: SendRegisterOtpRequest, request: Request) -> SendReg
     if not allow_otp_attempt(f"send:{ip}", settings.rate_limit_otp_per_min):
         security_logger.warning("AUTH_OTP_RATE_LIMITED ip=%s", ip)
         raise ApiError(429, "RATE_LIMITED", "Bạn yêu cầu gửi mã OTP quá nhiều lần. Vui lòng thử lại sau 1 phút.")
+    # Kiểm tra cấu hình SMTP trước khi truy vấn app_user để không tạo kênh dò tài khoản (503 vs 200)
+    if settings.is_production and not settings.smtp_configured:
+        raise ApiError(
+            503,
+            "SMTP_NOT_CONFIGURED",
+            "Máy chủ chưa cấu hình dịch vụ gửi email OTP.",
+        )
     with get_tx(request) as connection:
         result, otp_code = prepare_register_otp(connection, body.email, settings)
     # Gửi SMTP ngoài transaction DB để không giữ kết nối PostgreSQL khi chờ mạng
@@ -256,14 +266,32 @@ def forgot_password_send_otp(
     if not allow_otp_attempt(f"reset_send:{ip}", settings.rate_limit_otp_per_min):
         security_logger.warning("AUTH_RESET_OTP_RATE_LIMITED ip=%s", ip)
         raise ApiError(429, "RATE_LIMITED", "Bạn yêu cầu gửi mã OTP quá nhiều lần. Vui lòng thử lại sau 1 phút.")
+    # Kiểm tra cấu hình SMTP trước khi truy vấn app_user để tránh user enumeration (503 vs 200)
+    if settings.is_production and not settings.smtp_configured:
+        raise ApiError(
+            503,
+            "SMTP_NOT_CONFIGURED",
+            "Máy chủ chưa cấu hình dịch vụ gửi email OTP.",
+        )
+    # Cooldown đồng nhất theo email trước khi kiểm tra tồn tại trong DB
+    normalized_email = body.email.lower()
+    wait_sec = check_otp_cooldown(f"reset:{normalized_email}", OTP_RESEND_COOLDOWN_SEC)
+    if wait_sec > 0:
+        raise ApiError(
+            429,
+            "OTP_COOLDOWN",
+            f"Vui lòng đợi {wait_sec} giây trước khi yêu cầu gửi lại mã OTP.",
+        )
     with get_tx(request) as connection:
-        result, otp_code = prepare_reset_password_otp(connection, body.email, settings)
+        result, otp_code = prepare_reset_password_otp(connection, normalized_email, settings)
+    internal_delivery = "ACCEPTED"
     if otp_code is not None:
-        delivery = send_email_message(settings, result["email"], otp_code, purpose="RESET_PASSWORD")
-        result["delivery"] = delivery
-        if delivery == "DEV_LOG" and not settings.is_production:
+        internal_delivery = send_email_message(settings, result["email"], otp_code, purpose="RESET_PASSWORD")
+        if internal_delivery == "DEV_LOG" and not settings.is_production:
             result["dev_otp"] = otp_code
-    security_logger.info("AUTH_RESET_OTP_SENT delivery=%s ip=%s", result["delivery"], ip)
+    # Luôn giữ delivery="ACCEPTED" đồng nhất để không tiết lộ email có tồn tại hay không
+    result["delivery"] = "ACCEPTED"
+    security_logger.info("AUTH_RESET_OTP_SENT delivery=%s ip=%s", internal_delivery, ip)
     return SendRegisterOtpOut(**result)
 
 
@@ -289,5 +317,6 @@ def forgot_password_complete(
         ).fetchone()
         if updated is None:
             raise unauthorized("Tài khoản không tồn tại hoặc đã bị khóa.")
+    clear_otp_cooldown(f"reset:{email}")
     security_logger.info("AUTH_PASSWORD_RESET_OK user_id=%s ip=%s", updated["user_id"], ip)
     return {"reset": True}
