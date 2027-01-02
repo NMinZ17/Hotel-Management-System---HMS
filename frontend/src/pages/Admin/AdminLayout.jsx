@@ -828,7 +828,7 @@ export default function AdminLayout({
       >
         <div className="admin-brand">
           <div className="admin-brand-logo">
-            <img src="/logo_hms.png" alt="HMS" className="admin-logo-img" />
+            <img src="/logo_hms.jpg" alt="HMS" className="admin-logo-img" />
           </div>
           <span className="admin-brand-subtitle">HOTEL MANAGEMENT</span>
         </div>
@@ -1006,7 +1006,7 @@ export default function AdminLayout({
               )}
             </div>
 
-            <img src="/logo_hms.png" alt="HMS" className="admin-topbar-logo" />
+            <img src="/logo_hms.jpg" alt="HMS" className="admin-topbar-logo" />
 
             <div className="admin-user-wrap" ref={userMenuRef}>
               <button

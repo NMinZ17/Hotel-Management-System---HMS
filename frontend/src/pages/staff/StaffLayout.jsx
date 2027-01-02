@@ -98,7 +98,7 @@ export default function StaffLayout() {
       >
         <div className="staff-brand">
           <div className="staff-brand-logo">
-            <img src="/logo_hms.png" alt="HMS" className="staff-logo-img" />
+            <img src="/logo_hms.jpg" alt="HMS" className="staff-logo-img" />
           </div>
           <span>HOTEL MANAGEMENT</span>
         </div>
@@ -169,7 +169,7 @@ export default function StaffLayout() {
         <div className="staff-sidebar-footer">
           {!expanded ? (
             <div className="staff-hotel-short">
-              <img src="/logo_hms.png" alt="HMS" className="staff-logo-img staff-logo-sm" />
+              <img src="/logo_hms.jpg" alt="HMS" className="staff-logo-img staff-logo-sm" />
             </div>
           ) : (
             <div className="staff-hotel-card">
