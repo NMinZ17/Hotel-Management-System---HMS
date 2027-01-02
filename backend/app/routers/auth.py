@@ -27,6 +27,14 @@ from app.security import (
 )
 from app.services.booking import ID_LOCK, next_id
 from app.services.email_otp import prepare_register_otp, send_email_message, verify_register_otp
+from app.schemas import ForgotPasswordSendOtpRequest, ResetPasswordCompleteRequest
+from app.services.email_otp import (
+    prepare_register_otp,
+    prepare_reset_password_otp,
+    send_email_message,
+    verify_register_otp,
+    verify_reset_password_otp,
+)
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 security_logger = logging.getLogger("hms.security")
@@ -232,3 +240,52 @@ def update_me(
         raise unauthorized("Tài khoản không tồn tại hoặc đã bị khóa.")
     security_logger.info("AUTH_PROFILE_UPDATED user_id=%s ip=%s", user.user_id, client_ip(request))
     return _user_out(updated)
+
+@router.post(
+    "/forgot-password/send-otp",
+    response_model=SendRegisterOtpOut,
+    summary="Gửi mã OTP 6 chữ số để đặt lại mật khẩu",
+)
+def forgot_password_send_otp(
+    body: ForgotPasswordSendOtpRequest, request: Request
+) -> SendRegisterOtpOut:
+    settings = request.app.state.settings
+    ip = client_ip(request)
+    if not allow_otp_attempt(f"reset_send:{ip}", settings.rate_limit_otp_per_min):
+        security_logger.warning("AUTH_RESET_OTP_RATE_LIMITED ip=%s", ip)
+        raise ApiError(429, "RATE_LIMITED", "Bạn yêu cầu gửi mã OTP quá nhiều lần. Vui lòng thử lại sau 1 phút.")
+    with get_tx(request) as connection:
+        result, otp_code = prepare_reset_password_otp(connection, body.email, settings)
+    if otp_code is not None:
+        delivery = send_email_message(settings, result["email"], otp_code, purpose="RESET_PASSWORD")
+        result["delivery"] = delivery
+        if delivery == "DEV_LOG" and not settings.is_production:
+            result["dev_otp"] = otp_code
+    security_logger.info("AUTH_RESET_OTP_SENT delivery=%s ip=%s", result["delivery"], ip)
+    return SendRegisterOtpOut(**result)
+
+
+@router.post(
+    "/forgot-password/complete",
+    summary="Xác minh mã OTP và đặt lại mật khẩu mới",
+)
+def forgot_password_complete(
+    body: ResetPasswordCompleteRequest, request: Request
+) -> dict[str, bool]:
+    settings = request.app.state.settings
+    ip = client_ip(request)
+    if not allow_otp_attempt(f"reset_verify:{ip}", max(10, settings.rate_limit_otp_per_min * 2)):
+        security_logger.warning("AUTH_RESET_VERIFY_RATE_LIMITED ip=%s", ip)
+        raise ApiError(429, "RATE_LIMITED", "Bạn thử xác minh OTP quá nhiều lần. Vui lòng thử lại sau 1 phút.")
+    email = body.email.lower()
+    new_hash = hash_password(body.new_password)
+    with get_tx(request) as connection:
+        verify_reset_password_otp(connection, email, body.otp_code, settings.auth_secret)
+        updated = connection.execute(
+            "UPDATE app_user SET password_hash = %s WHERE lower(email) = %s AND is_active IS TRUE RETURNING user_id",
+            (new_hash, email),
+        ).fetchone()
+        if updated is None:
+            raise unauthorized("Tài khoản không tồn tại hoặc đã bị khóa.")
+    security_logger.info("AUTH_PASSWORD_RESET_OK user_id=%s ip=%s", updated["user_id"], ip)
+    return {"reset": True}

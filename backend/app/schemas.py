@@ -98,7 +98,20 @@ class RegisterRequest(BaseModel):
 class SendRegisterOtpRequest(BaseModel):
     email: Email
 
+class ForgotPasswordSendOtpRequest(BaseModel):
+    email: Email
 
+
+class ResetPasswordCompleteRequest(BaseModel):
+    email: Email
+    otp_code: Annotated[str, StringConstraints(strip_whitespace=True, pattern=r"^[0-9]{6}$")]
+    new_password: str = Field(min_length=8, max_length=128)
+
+    @field_validator("new_password")
+    @classmethod
+    def _validate_new_password(cls, value: str) -> str:
+        return _check_not_weak_password(value, require_letter_and_digit=False)
+    
 class SendRegisterOtpOut(BaseModel):
     email: str
     expires_in_seconds: int

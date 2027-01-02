@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS email_otp (
     verified_at TIMESTAMPTZ NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_email_otp PRIMARY KEY (otp_id),
-    CONSTRAINT ck_email_otp_purpose CHECK (purpose IN ('REGISTER')),
+    CONSTRAINT ck_email_otp_purpose CHECK (purpose IN ('REGISTER', 'RESET_PASSWORD')),
     CONSTRAINT ck_email_otp_attempts CHECK (attempts >= 0),
     CONSTRAINT ck_email_otp_email_format CHECK (POSITION('@' IN email) > 1)
 );

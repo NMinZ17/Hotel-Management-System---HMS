@@ -42,7 +42,9 @@ def _verify_otp_hash(email: str, code: str, stored_hash: str, secret: str = "") 
     return hmac.compare_digest(expected_digest, actual_digest)
 
 
-def send_email_message(settings: Settings, to_email: str, otp_code: str) -> str:
+def send_email_message(
+    settings: Settings, to_email: str, otp_code: str, purpose: str = "REGISTER"
+) -> str:
     """Send OTP via SMTP outside any DB transaction."""
     if not settings.smtp_configured:
         if settings.is_production:
@@ -52,19 +54,25 @@ def send_email_message(settings: Settings, to_email: str, otp_code: str) -> str:
                 "Máy chủ chưa cấu hình dịch vụ gửi email OTP.",
             )
         logger.warning(
-            "DEV_EMAIL_OTP to=%s code=%s (SMTP_HOST chưa cấu hình)",
+            "DEV_EMAIL_OTP purpose=%s to=%s code=%s (SMTP_HOST chưa cấu hình)",
+            purpose,
             to_email,
             otp_code,
         )
         return "DEV_LOG"
 
+    title = (
+        "xác minh đăng ký tài khoản"
+        if purpose == "REGISTER"
+        else "đặt lại mật khẩu"
+    )
     msg = EmailMessage()
-    msg["Subject"] = "Mã xác minh đăng ký tài khoản HMS"
+    msg["Subject"] = f"Mã OTP {title} HMS"
     msg["From"] = settings.smtp_from
     msg["To"] = to_email
     msg.set_content(
         f"Xin chào,\n\n"
-        f"Mã OTP xác minh đăng ký tài khoản HMS của bạn là: {otp_code}\n"
+        f"Mã OTP {title} HMS của bạn là: {otp_code}\n"
         f"Mã có hiệu lực trong 5 phút. Vui lòng không chia sẻ mã này cho người khác.\n\n"
         f"Trân trọng,\nHMS Hotel"
     )
@@ -210,6 +218,129 @@ def verify_register_otp(connection, email: str, otp_code: str, secret: str = "")
             "OTP_INVALID",
             f"Mã OTP không đúng. Bạn còn {remaining} lần thử.",
         )
+
+    connection.execute(
+        "UPDATE email_otp SET verified_at = now() WHERE otp_id = %s",
+        (row["otp_id"],),
+    )
+
+def prepare_reset_password_otp(connection, email: str, settings: Settings) -> tuple[dict, str | None]:
+    """Tạo OTP đặt lại mật khẩu (không tiết lộ email có tồn tại hay không)."""
+    normalized = email.strip().lower()
+    connection.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", (f"otp_reset:{normalized}",))
+
+    user = connection.execute(
+        "SELECT 1 FROM app_user WHERE lower(email) = %s AND is_active IS TRUE",
+        (normalized,),
+    ).fetchone()
+    if user is None:
+        return (
+            {
+                "email": normalized,
+                "expires_in_seconds": OTP_TTL_SECONDS,
+                "delivery": "ACCEPTED",
+                "message": "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.",
+                "dev_otp": None,
+            },
+            None,
+        )
+
+    recent = connection.execute(
+        """
+        SELECT created_at
+        FROM email_otp
+        WHERE lower(email) = %s AND purpose = 'RESET_PASSWORD' AND verified_at IS NULL
+        ORDER BY otp_id DESC
+        LIMIT 1
+        """,
+        (normalized,),
+    ).fetchone()
+    now = datetime.now(timezone.utc)
+    if recent is not None:
+        created_at = recent["created_at"]
+        if created_at.tzinfo is None:
+            created_at = created_at.replace(tzinfo=timezone.utc)
+        elapsed = (now - created_at).total_seconds()
+        if elapsed < OTP_RESEND_COOLDOWN_SEC:
+            wait_sec = max(1, int(OTP_RESEND_COOLDOWN_SEC - elapsed))
+            raise ApiError(
+                429,
+                "OTP_COOLDOWN",
+                f"Vui lòng đợi {wait_sec} giây trước khi yêu cầu gửi lại mã OTP.",
+            )
+
+    connection.execute(
+        """
+        UPDATE email_otp
+        SET expires_at = now()
+        WHERE lower(email) = %s AND purpose = 'RESET_PASSWORD'
+          AND verified_at IS NULL AND expires_at > now()
+        """,
+        (normalized,),
+    )
+
+    otp_code = f"{secrets.randbelow(1_000_000):06d}"
+    otp_hash = _hash_otp(normalized, otp_code, settings.auth_secret)
+    expires_at = now + timedelta(seconds=OTP_TTL_SECONDS)
+
+    connection.execute(
+        """
+        INSERT INTO email_otp (email, purpose, otp_hash, expires_at, attempts, created_at)
+        VALUES (%s, 'RESET_PASSWORD', %s, %s, 0, now())
+        """,
+        (normalized, otp_hash, expires_at),
+    )
+
+    return (
+        {
+            "email": normalized,
+            "expires_in_seconds": OTP_TTL_SECONDS,
+            "delivery": "SMTP" if settings.smtp_configured else "DEV_LOG",
+            "message": "Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.",
+            "dev_otp": None,
+        },
+        otp_code,
+    )
+
+
+def verify_reset_password_otp(connection, email: str, otp_code: str, secret: str = "") -> None:
+    """Xác minh OTP RESET_PASSWORD mới nhất và đánh dấu đã dùng."""
+    normalized = email.strip().lower()
+    row = connection.execute(
+        """
+        SELECT otp_id, otp_hash, expires_at, attempts
+        FROM email_otp
+        WHERE lower(email) = %s AND purpose = 'RESET_PASSWORD' AND verified_at IS NULL
+        ORDER BY otp_id DESC
+        LIMIT 1
+        FOR UPDATE
+        """,
+        (normalized,),
+    ).fetchone()
+    if row is None:
+        raise invalid("OTP_REQUIRED", "Chưa có mã OTP hợp lệ. Vui lòng bấm gửi mã OTP trước.")
+
+    now = datetime.now(timezone.utc)
+    expires_at = row["expires_at"]
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    if now > expires_at:
+        raise invalid("OTP_EXPIRED", "Mã OTP đã hết hạn. Vui lòng yêu cầu gửi mã mới.")
+
+    if row["attempts"] >= OTP_MAX_ATTEMPTS:
+        raise invalid(
+            "OTP_LOCKED",
+            "Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu gửi mã mới.",
+        )
+
+    if not _verify_otp_hash(normalized, otp_code, row["otp_hash"], secret):
+        connection.execute(
+            "UPDATE email_otp SET attempts = attempts + 1 WHERE otp_id = %s",
+            (row["otp_id"],),
+        )
+        connection.commit()
+        remaining = max(0, OTP_MAX_ATTEMPTS - (row["attempts"] + 1))
+        raise invalid("OTP_INVALID", f"Mã OTP không đúng. Bạn còn {remaining} lần thử.")
 
     connection.execute(
         "UPDATE email_otp SET verified_at = now() WHERE otp_id = %s",
