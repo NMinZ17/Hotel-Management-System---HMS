@@ -78,7 +78,7 @@ Phone = Annotated[
         strip_whitespace=True,
         min_length=10,
         max_length=20,
-        pattern=r"^(?:0|\+84)(?:[ .()-]*[0-9]){9}$",
+        pattern=r"^(?:0|\+84)[35789][0-9]{8}$",
     ),
 ]
 

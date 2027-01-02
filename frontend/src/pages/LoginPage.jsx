@@ -96,8 +96,8 @@ export default function LoginPage() {
     if (!formData.password) return 'Vui lòng nhập mật khẩu.';
     if (mode === 'register') {
       if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-      if (!/^0\d{9}$/.test(formData.phone.trim())) {
-        return 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.';
+      if (!/^0[35789]\d{8}$/.test(formData.phone.trim())) {
+        return 'Số điện thoại phải gồm 10 chữ số và đúng đầu số Việt Nam.';
       }
       if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
         return 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
