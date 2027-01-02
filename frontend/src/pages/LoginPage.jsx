@@ -92,23 +92,16 @@ export default function LoginPage() {
   };
 
   const validateForm = () => {
-      if (!formData.email.trim()) return 'Vui lòng nhập email.';
-      if (!formData.password) return 'Vui lòng nhập mật khẩu.';
-      if (mode === 'register') {
-        if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
-        if (!/^0\d{9}$/.test(formData.phone.trim())) {
-          return 'Số điện thoại gồm 10 chữ số, bắt đầu bằng 0.';
-        }
-        if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
-          return 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
-        }
-        if (formData.password !== formData.confirm_password) {
-          return 'Mật khẩu xác nhận không khớp.';
-        }
-      }
+    if (!formData.email.trim()) return 'Vui lòng nhập email.';
+    if (!formData.password) return 'Vui lòng nhập mật khẩu.';
+    if (mode === 'register') {
+      if (!formData.full_name.trim()) return 'Vui lòng nhập họ và tên.';
       const phone = formData.phone.trim();
       if (phone.length < 10 || phone.length > 20 || !/^(0|\+84)([ .()-]*[0-9]){9}$/.test(phone)) {
         return 'Vui lòng nhập số điện thoại Việt Nam hợp lệ (bắt đầu bằng 0 hoặc +84, đủ 10 số).';
+      }
+      if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(formData.password)) {
+        return 'Mật khẩu cần ít nhất 8 ký tự, có chữ hoa, chữ thường, số và ký tự đặc biệt.';
       }
       if (formData.password !== formData.confirm_password) {
         return 'Mật khẩu xác nhận không khớp.';

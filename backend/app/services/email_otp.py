@@ -160,7 +160,7 @@ def prepare_register_otp(connection, email: str, settings: Settings) -> tuple[di
         {
             "email": normalized,
             "expires_in_seconds": OTP_TTL_SECONDS,
-            "delivery": "SMTP" if settings.smtp_configured else "DEV_LOG",
+            "delivery": "ACCEPTED",
             "message": "Nếu email hợp lệ và chưa đăng ký, mã OTP đã được gửi.",
             "dev_otp": None,
         },

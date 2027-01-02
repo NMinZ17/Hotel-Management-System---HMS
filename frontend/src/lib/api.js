@@ -169,6 +169,8 @@ export const reservationApi = {
   cancel: (id) => apiClient.post(`/api/reservations/${id}/cancel`),
   checkIn: (id) => apiClient.post(`/api/reservations/${id}/check-in`),
   payDeposit: (id, payload) => apiClient.post(`/api/reservations/${id}/deposit`, payload),
+  confirmDeposit: (reservationId, depositId) =>
+    apiClient.post(`/api/reservations/${reservationId}/deposits/${depositId}/confirm`),
 };
 
 // 4. API Lưu trú, Folio, Hóa đơn & Thanh toán (Tuần 3)

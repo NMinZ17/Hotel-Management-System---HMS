@@ -10,6 +10,23 @@ const STATUS_LABELS = {
   CANCELLED: 'Đã hủy',
 };
 
+const DEPOSIT_LABELS = {
+  UNPAID: 'Chưa cọc',
+  PENDING: 'Chờ duyệt cọc',
+  PARTIAL: 'Cọc một phần',
+  PAID: 'Đã cọc',
+  APPLIED: 'Đã khấu trừ',
+  REFUNDED: 'Đã hoàn cọc',
+  FORFEITED: 'Mất cọc',
+};
+
+const DEPOSIT_METHOD_LABELS = {
+  CASH: 'Tiền mặt',
+  CARD: 'Thẻ',
+  TRANSFER: 'Chuyển khoản',
+  EWALLET: 'Ví điện tử',
+};
+
 const TABS = [
   { id: 'ALL', label: 'Tất cả' },
   { id: 'PENDING', label: 'Chờ xác nhận' },
@@ -27,6 +44,7 @@ export default function StaffBookingsPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busyId, setBusyId] = useState(null);
+  const [busyDepositId, setBusyDepositId] = useState(null);
 
   const loadBookings = useCallback(async () => {
     setLoading(true);
@@ -91,6 +109,31 @@ export default function StaffBookingsPage() {
       setError(err?.message || 'Không thể hủy đơn này.');
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const handleConfirmDeposit = async (reservationId, deposit) => {
+    const depId = deposit.deposit_id;
+    const methodLabel = DEPOSIT_METHOD_LABELS[deposit.method] || deposit.method || '';
+    const refText = deposit.transaction_ref ? `\nMã giao dịch: ${deposit.transaction_ref}` : '';
+    const ok = window.confirm(
+      `Xác nhận đã nhận tiền cọc cho đơn #${reservationId}?\nSố tiền: ${Number(deposit.amount ?? 0).toLocaleString('vi-VN')} ₫ (${methodLabel})${refText}`
+    );
+    if (!ok) return;
+
+    setBusyDepositId(depId);
+    setError('');
+    setNotice('');
+    try {
+      await reservationApi.confirmDeposit(reservationId, depId);
+      setNotice(
+        `Đã xác nhận khoản đặt cọc #${depId} (${Number(deposit.amount ?? 0).toLocaleString('vi-VN')} ₫) cho đơn #${reservationId}.`
+      );
+      await loadBookings();
+    } catch (err) {
+      setError(err?.message || `Không thể xác nhận khoản cọc #${depId}.`);
+    } finally {
+      setBusyDepositId(null);
     }
   };
 
@@ -175,6 +218,7 @@ export default function StaffBookingsPage() {
               <th>Nhận phòng</th>
               <th>Trả phòng</th>
               <th style={{ textAlign: 'right' }}>Tổng tiền</th>
+              <th>Đặt cọc</th>
               <th>Trạng thái</th>
               <th>Thao tác</th>
             </tr>
@@ -182,7 +226,7 @@ export default function StaffBookingsPage() {
           <tbody>
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="staff-empty">
+                <td colSpan={8} className="staff-empty">
                   {loading ? 'Đang tải danh sách đặt phòng...' : 'Không có đơn đặt phòng phù hợp.'}
                 </td>
               </tr>
@@ -192,6 +236,20 @@ export default function StaffBookingsPage() {
                 const roomText = (r.rooms || []).map((rm) => rm.room_number).join(', ') || '--';
                 const st = String(r.status || '').toUpperCase();
                 const canAct = st === 'PENDING' || st === 'CONFIRMED';
+                const pendingDeposits = (r.deposits || []).filter(
+                  (d) => String(d.status || '').toUpperCase() === 'PENDING'
+                );
+                const depStatus = pendingDeposits.length > 0
+                  ? 'PENDING'
+                  : String(r.deposit_status || 'UNPAID').toUpperCase();
+                const depBadgeClass =
+                  depStatus === 'PAID'
+                    ? 'staff-status-confirmed'
+                    : depStatus === 'PENDING'
+                    ? 'staff-status-pending'
+                    : depStatus === 'FORFEITED'
+                    ? 'staff-status-cancelled'
+                    : 'staff-status-checked_out';
                 return (
                   <tr key={r.reservation_id}>
                     <td style={{ whiteSpace: 'nowrap' }}>
@@ -204,29 +262,58 @@ export default function StaffBookingsPage() {
                       {Number(r.total_price ?? 0).toLocaleString('vi-VN')} ₫
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 3, alignItems: 'flex-start' }}>
+                        <span className={`staff-status ${depBadgeClass}`}>
+                          {DEPOSIT_LABELS[depStatus] || depStatus}
+                        </span>
+                        {pendingDeposits.length > 0 && (
+                          <small style={{ color: '#6b7280', fontSize: 11 }}>
+                            {pendingDeposits
+                              .reduce((s, d) => s + Number(d.amount ?? 0), 0)
+                              .toLocaleString('vi-VN')} ₫
+                          </small>
+                        )}
+                      </div>
+                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>
                       <span className={`staff-status staff-status-${st.toLowerCase()}`}>
                         {STATUS_LABELS[st] || st}
                       </span>
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      {canAct ? (
+                      {canAct || pendingDeposits.length > 0 ? (
                         <div className="staff-action-group">
-                          <button
-                            type="button"
-                            className="staff-action-btn staff-action-btn--primary"
-                            disabled={busyId === r.reservation_id}
-                            onClick={() => handleCheckIn(r.reservation_id)}
-                          >
-                            Check-in
-                          </button>
-                          <button
-                            type="button"
-                            className="staff-action-btn staff-action-btn--danger"
-                            disabled={busyId === r.reservation_id}
-                            onClick={() => handleCancel(r.reservation_id)}
-                          >
-                            Hủy
-                          </button>
+                          {pendingDeposits.map((dep) => (
+                            <button
+                              key={dep.deposit_id}
+                              type="button"
+                              className="staff-action-btn staff-action-btn--primary"
+                              disabled={busyDepositId === dep.deposit_id}
+                              onClick={() => handleConfirmDeposit(r.reservation_id, dep)}
+                            >
+                              {busyDepositId === dep.deposit_id ? 'Đang duyệt...' : 'Duyệt cọc'}
+                            </button>
+                          ))}
+                          {canAct && (
+                            <>
+                              <button
+                                type="button"
+                                className="staff-action-btn staff-action-btn--primary"
+                                disabled={busyId === r.reservation_id}
+                                onClick={() => handleCheckIn(r.reservation_id)}
+                              >
+                                Check-in
+                              </button>
+                              <button
+                                type="button"
+                                className="staff-action-btn staff-action-btn--danger"
+                                disabled={busyId === r.reservation_id}
+                                onClick={() => handleCancel(r.reservation_id)}
+                              >
+                                Hủy
+                              </button>
+                            </>
+                          )}
                         </div>
                       ) : (
                         <span>--</span>
