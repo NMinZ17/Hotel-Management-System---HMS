@@ -5,7 +5,7 @@
 Chatbot HMS được tích hợp trực tiếp trong ứng dụng Web React (`frontend/src/components/common/ChatWidget.jsx`) và điều phối hoàn toàn tại Backend FastAPI (`POST /api/chat`, `GET /api/chat/status`).
 
 **Tại sao không cần huấn luyện (train/fine-tune) mô hình?**
-- Thay vì fine-tune mô hình tốn kém và dễ bịa số liệu (hallucination), hệ thống áp dụng **Backend-Controlled Grounding (RAG nội bộ + Allow-list truy vấn đọc PostgreSQL)** kết hợp tùy chọn **Google Gemini API (`gemini-2.5-flash`)** chỉ để diễn đạt tự nhiên từ đúng dữ liệu đã được kiểm duyệt quyền.
+- Thay vì fine-tune mô hình tốn kém và dễ bịa số liệu (hallucination), hệ thống áp dụng **Backend-Controlled Grounding (RAG nội bộ + Allow-list truy vấn đọc PostgreSQL)** kết hợp tùy chọn **Google Gemini API (`gemini-3.5-flash-lite`)** chỉ để diễn đạt tự nhiên từ đúng dữ liệu đã được kiểm duyệt quyền.
 
 ```text
 React ChatWidget (Bearer JWT theo phiên đăng nhập)
@@ -82,7 +82,7 @@ Toàn bộ bộ câu hỏi dưới đây được kiểm chứng tự động b�
 2. Thêm vào `backend/.env` (trên máy cục bộ hoặc `/home/ubuntu/hms/backend/.env` trên AWS VM2 — **tuyệt đối không commit lên Git**):
    ```dotenv
    GEMINI_API_KEY=<KHOA_GEMINI_CUA_BAN>
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_MODEL=gemini-3.5-flash-lite
    GEMINI_TIMEOUT_SECONDS=10
    HMS_RATE_LIMIT_CHAT_PER_MIN=20
    ```

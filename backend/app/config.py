@@ -35,7 +35,7 @@ class Settings:
     require_email_otp: bool | None = None
     rate_limit_otp_per_min: int = 5
     gemini_api_key: str = ""
-    gemini_model: str = "gemini-2.5-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     gemini_timeout_seconds: float = 10.0
     rate_limit_chat_per_min: int = 20
 
@@ -89,7 +89,7 @@ class Settings:
                 0, int(os.getenv("HMS_RATE_LIMIT_OTP_PER_MIN", "5"))
             ),
             gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.5-flash").strip() or "gemini-2.5-flash",
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite",
             gemini_timeout_seconds=max(
                 2.0, min(30.0, float(os.getenv("GEMINI_TIMEOUT_SECONDS", "10")))
             ),
